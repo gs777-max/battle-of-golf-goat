@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7' fill='%23ffd059'/%3E%3Ccircle cx='8' cy='8' r='7' fill='none' stroke='%23a67c00' stroke-width='1'/%3E%3C/svg%3E"> <!-- v4.36 A-2: favicon 404 解消（data-URI） -->
-<title>BATTLE OF GOLF - GOAT | WebGL版（v4.45）</title>
+<title>BATTLE OF GOLF - GOAT | WebGL版（v4.46）</title>
 <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
 <link rel="preconnect" href="https://archive.org">
 <link rel="dns-prefetch" href="https://fonts.googleapis.com">
@@ -496,7 +496,7 @@
   #narrText { font-size: 0.82rem !important; }
 }
 </style>
-<script src="assets/diag-overlay.js?v=4.45"></script>
+<script src="assets/diag-overlay.js?v=4.46"></script>
 </head>
 <body>
 
@@ -555,7 +555,7 @@
       <div class="mode-card sel" id="modeNormal" tabindex="0" role="button" aria-pressed="true">
         <span class="mode-sel-badge">✓ 選択中</span>
         <div class="mt"><span>🏌️ 通常モード（王道神話本編）</span><span style="font-size:12px;color:var(--cyan)">STANDARD</span></div>
-        <div class="md">設計書どおりの完全バランス。ボールと賞金を管理し、全11枠ギアと神器を集め、18本の運命の糸とマルチラスボス分岐を歩む没入の旅。</div>
+        <div class="md">バランスの取れた王道の旅。ボールと賞金を管理し、全11枠ギアと神器を集め、18本の運命の糸とマルチラスボス分岐を歩む没入の旅。</div>
         <div class="saveinfo" id="saveInfoNormal"></div>
       </div>
       <div class="mode-card" id="modeGoat" tabindex="0" role="button" aria-pressed="false">
@@ -578,7 +578,7 @@
       <button class="bigbtn ghost" id="loadSlotBtn">📂 セーブスロット（5枠）</button>
     </div>
     <div style="margin-top:16px;font-size:11.5px;color:#7e88ab;">
-      Complete Master Edition v4.45【WebGL版・新エンジン】｜ 全5エリア＋天空の神域 ｜ 全11コース3D決戦 ｜ 全11枠ギア80種 ｜ 四神波動MAX ｜ 5モード高速移動搭載
+      Complete Master Edition v4.46【WebGL版・新エンジン】｜ 全5エリア＋天空の神域 ｜ 全11コース3D決戦 ｜ 全11枠ギア80種 ｜ 四神波動MAX ｜ 5モード高速移動搭載
     </div>
     <div id="engineChip" style="margin-top:8px;font-size:11.5px;color:#ffd875;font-weight:700;">描画: 確認中…（ワールドに入ると実際に描いている方式が表示されます）</div>
   </div>
@@ -1824,7 +1824,7 @@ var selectedDifficulty = "normal";
 var DIFFICULTIES = [
   { id:"super_easy", name:"激イージー", desc:"針はゆっくり、JUST帯は広く。初めてでも気持ちよく当たる入門設定。", just:"JUST確率の目安 約90%" },
   { id:"easy",       name:"イージー",   desc:"針は少しゆっくり、JUST帯も少し広め。気軽に勝ち進みたい人向け。", just:"JUST確率の目安 約68%" },
-  { id:"normal",     name:"ノーマル",   desc:"従来どおりの標準バランス。設計書どおりの真剣勝負。", just:"JUST確率の目安 約48%" },
+  { id:"normal",     name:"ノーマル",   desc:"針の速さもJUST帯も標準。ほどよい手応えの真剣勝負。", just:"JUST確率の目安 約48%" },
   { id:"hard",       name:"ハード",     desc:"針は速く、JUST帯は狭い。腕に自信のある人向けの修羅設定。", just:"JUST確率の目安 約30%" }
 ];
 function diffDef(id){
