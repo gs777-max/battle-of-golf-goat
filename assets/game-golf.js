@@ -59,7 +59,7 @@ window.__goatDiagLoopOk = function(slot){ try{ var D = window.__GOAT_DIAG__; if(
   var TL = new THREE.TextureLoader(window.HQG._lm);
   /* v4.9: アセット版数（boot 層の __GOAT_AV__ と連動）。テクスチャ/GLB の URL に付与し、
      30日キャッシュ下でも版上げで確実に差し替わるようにする */
-  var AVQ = '?v=' + (window.__GOAT_AV__ || '4.47');
+  var AVQ = '?v=' + (window.__GOAT_AV__ || '4.48');
   var __WARM = /[?&]warmup=1/.test(location.search); /* v4.5: 先読み時はテクスチャを読み込まない */
   function loadTex(name, srgb, rx, ry){
     if(__WARM) return null;
@@ -2563,6 +2563,7 @@ class GolfGame{
       const wm=this.weather?this.weather.distMult:1.0;
       this.shotCtrl.clubMaxDist=Math.round(club.maxDist*sm*wm*gm);
     }
+    this._hqSyncClubHeads(); /* v4.48 A-1: クラブ変更時はここでHQヘッドの表示も同期する（全てのクラブ変更経路がこの関数を通る） */
   }
 
 
@@ -4600,21 +4601,20 @@ put('earL', J.head, true); put('earR', J.head, true); put('nose', J.head, true);
       put('club_grip', J.club, false); put('club_shaft', J.club, false);
       this._hqHeads = { driver: put('club_driver', J.club, false), iron: put('club_iron', J.club, false), putter: put('club_putter', J.club, false), top: put('club_driver_top', J.club, false) };
       hide(J.club);
-      if(!this._hqSyncOn){
-        this._hqSyncOn = true; const self = this;
-        const sync = () => {
-          requestAnimationFrame(sync);
-          if(!self.playerMesh || !self.playerMesh.parent){ self._hqSyncOn = false; return; }
-          if(self._hqHeads){
-            let ty = 'iron'; try{ ty = (CLUBS[self.currentClubIdx] || {}).type || 'iron'; }catch(e){}
-            const want = ty === 'putter' ? 'putter' : (ty === 'driver' || ty === 'wood') ? 'driver' : 'iron';
-            for(const k of ['driver', 'iron', 'putter']) if(self._hqHeads[k]) self._hqHeads[k].visible = (k === want);
-            if(self._hqHeads.top) self._hqHeads.top.visible = (want === 'driver');
-          }
-        };
-        sync();
-      }
+      this._hqSyncClubHeads(); /* v4.48 A-1: ヘッドを作り直した直後に現在のクラブに合わせて表示を同期（旧来の毎フレーム常駐ループは除去） */
     }catch(e){ /* 差し替え失敗時も従来表示で継続 */ }
+  }
+  /* v4.48 A-1: HQクラブヘッドの表示切替。旧来の毎フレーム常駐ループ（sync）は
+     requestAnimationFrame を終了判定より先に呼ぶため連鎖が止まらず、対戦中ずっと
+     CLUBS 参照＋4件の可視性書き込みを繰り返していた。クラブ変更はすべて _highlightClub()
+     を通るため、そこから呼ぶ方式に変える。初期状態・ホール再読み込み時は
+     _hqApplyPlayer() がヘッドを作り直した直後に呼ぶ。切替の結果・見た目は同一。 */
+  _hqSyncClubHeads(){
+    if(!this._hqHeads) return;
+    let ty = 'iron'; try{ ty = (CLUBS[this.currentClubIdx] || {}).type || 'iron'; }catch(e){}
+    const want = ty === 'putter' ? 'putter' : (ty === 'driver' || ty === 'wood') ? 'driver' : 'iron';
+    for(const k of ['driver', 'iron', 'putter']) if(this._hqHeads[k]) this._hqHeads[k].visible = (k === want);
+    if(this._hqHeads.top) this._hqHeads.top.visible = (want === 'driver');
   }
   /* v4.3: 地面・ランドマーク素材のPBR化 (Lambert→Standard+詳細テクスチャ) */
   _hqUpgradeGround(){
