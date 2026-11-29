@@ -59,7 +59,7 @@ window.__goatDiagLoopOk = function(slot){ try{ var D = window.__GOAT_DIAG__; if(
   var TL = new THREE.TextureLoader(window.HQG._lm);
   /* v4.9: アセット版数（boot 層の __GOAT_AV__ と連動）。テクスチャ/GLB の URL に付与し、
      30日キャッシュ下でも版上げで確実に差し替わるようにする */
-  var AVQ = '?v=' + (window.__GOAT_AV__ || '4.46');
+  var AVQ = '?v=' + (window.__GOAT_AV__ || '4.47');
   var __WARM = /[?&]warmup=1/.test(location.search); /* v4.5: 先読み時はテクスチャを読み込まない */
   function loadTex(name, srgb, rx, ry){
     if(__WARM) return null;
@@ -2036,9 +2036,29 @@ class GolfGame{
   // ★★★ 弾道トレース：新ショット開始時にバッファをリセット ★★★
   _traceStart(){
     this._curTracePoints=[];
-    if(this._curTraceLine){this.scene.remove(this._curTraceLine);this._disposeObj(this._curTraceLine);this._curTraceLine=null;}
+    this._clearTraceLine();
     this._curTraceMarkers.forEach(m=>{this.scene.remove(m);this._disposeObj(m);});
     this._curTraceMarkers=[];
+  }
+
+  /* v4.47 A-1: ライブトレース線の片付け専用ヘルパー。_curTraceLine は _traceUpdate() が
+     毎フレーム作り直す使い回しの _traceGroup（子は都度生成、材質は全ショット共有の _traceMats）
+     か、フォールバックの Line のどちらか。旧来の _disposeObj（形状＋材質を両方解放）は
+     Group の共有材質まで破棄し、子を Group から外さないため、次ショットの初フレームに
+     前ショットの弾道末端が1フレームだけ再表示される。Group のときは子の形状だけ解放して
+     子を外し、共有材質は残す（_traceUpdate() の掃除と同型）。Line のときだけ形状＋材質を解放する。 */
+  _clearTraceLine(){
+    const l=this._curTraceLine;
+    if(!l) return;
+    this.scene.remove(l);
+    if(l.type==='Group'){
+      l.children.forEach(c=>{ if(c.geometry){ try{ c.geometry.dispose(); }catch(e){} } });
+      l.clear();
+    }else{
+      if(l.geometry){ try{ l.geometry.dispose(); }catch(e){} }
+      if(l.material){ try{ l.material.dispose(); }catch(e){} }
+    }
+    this._curTraceLine=null;
   }
 
   /* v4.6: オブジェクトの geometry/material を安全に解放する共通ヘルパー（二重解放は three.js 側で無害） */
@@ -2120,7 +2140,7 @@ class GolfGame{
       }
     }
     // 現在描画中のライブラインは削除（finalLineに置き換わったため）
-    if(this._curTraceLine){this.scene.remove(this._curTraceLine);this._disposeObj(this._curTraceLine);this._curTraceLine=null;} /* v4.6: 解放追加 */
+    this._clearTraceLine(); /* v4.47 A-1: 共有材質を守り子を外す片付けに変更（旧 _disposeObj は共有 _traceMats まで破棄し子を残した） */
     this._curTracePoints=[];
     // 着地点マーカー（小さな旗ピン風マーク・リング状）
     if(landedPos){
@@ -2149,7 +2169,7 @@ class GolfGame{
     this.traceLines=[];
     this._curTraceMarkers.forEach(m=>{this.scene.remove(m);this._disposeObj(m);}); /* v4.6: 解放追加 */
     this._curTraceMarkers=[];
-    if(this._curTraceLine){this.scene.remove(this._curTraceLine);this._disposeObj(this._curTraceLine);this._curTraceLine=null;} /* v4.6: 解放追加 */
+    this._clearTraceLine(); /* v4.47 A-1: 共有材質を守り子を外す片付けに変更（旧 _disposeObj は共有 _traceMats まで破棄し子を残した） */
     this._curTracePoints=[];
   }
 
@@ -2551,6 +2571,7 @@ class GolfGame{
     this.currentCourse = course || this.currentCourse;
     this.currentHoleIdx = idx;
     this.camOrbit=0;this.camTilt=0; // ★ ホール開始時にカメラリセット
+    this._clearTraceLine(); /* v4.47 A-1: ライブトレースの Group をシーンから外して空にしておく（このまま null にすると直後の全消去走査が共有 _traceMats と古い子の形状を破棄し、次ホールの初ショットで1フレームの残像が出る） */
     this.traceLines=[];this._curTraceLine=null;this._curTracePoints=[];this._curTraceMarkers=[]; // ★ 弾道トレース履歴クリア（シーン自体がリセットされるため配列のみクリア）
     // カメラ操作ヒントを表示（5秒）
     const ch=document.getElementById("camHint");
@@ -2563,8 +2584,15 @@ class GolfGame{
       const _old=this.scene.children[0];
       this.scene.remove(_old);
       _old.traverse(function(o){
-        if(o.geometry){ try{ o.geometry.dispose(); }catch(e){} }
-        if(o.material){ const _ms=Array.isArray(o.material)?o.material:[o.material]; for(const _m of _ms){ try{ _m.dispose(); }catch(e){} /* v4.14: シャツ用CanvasTexture（ホール毎に1枚生成）もここで解放。共有のファイルテクスチャはCanvasTextureではないため対象外 */ for(const _slot of ['map','normalMap','roughnessMap','emissiveMap']){ const _tx=_m[_slot]; if(_tx && _tx.isCanvasTexture){ try{ _tx.dispose(); }catch(e2){} } } } }
+        /* v4.47 B: HQ パーツ（userData.hqPart）のジオメトリは window.HQG.parts のテンプレートと
+           共有のため破棄しない（従来は毎ホール約55回分を破棄→次ホールで再アップロードしていた）。
+           テンプレートは文書寿命の間生き、次ホールのクローンが同じ GPU バッファを使い回す。
+           文書破棄時（iframe を about:blank へ）は pagehide でコンテキストごと解放されるため漏れない。 */
+        if(o.geometry && !o.userData.hqPart){ try{ o.geometry.dispose(); }catch(e){} }
+        /* v4.47 B: HQ パーツのうち SLOT マテリアルに差し替えていないもの（userData.hqSlotMat なし）は
+           テンプレートの共有マテリアルを使うため破棄しない（毎ホール4件分を破棄→再取得していた）。
+           SLOT マテリアルはホールごとに新規作成のため従来どおり破棄する。 */
+        if(o.material){ const _ms=Array.isArray(o.material)?o.material:[o.material]; for(const _m of _ms){ if(o.userData.hqPart && !o.userData.hqSlotMat) continue; try{ _m.dispose(); }catch(e){} /* v4.14: シャツ用CanvasTexture（ホール毎に1枚生成）もここで解放。共有のファイルテクスチャはCanvasTextureではないため対象外 */ for(const _slot of ['map','normalMap','roughnessMap','emissiveMap']){ const _tx=_m[_slot]; if(_tx && _tx.isCanvasTexture){ try{ _tx.dispose(); }catch(e2){} } } } }
         if(o.isInstancedMesh && o.dispose){ try{ o.dispose(); }catch(e){} }
         if(o.isLight && o.shadow && o.shadow.map){ try{ o.shadow.map.dispose(); }catch(e){} o.shadow.map=null; } /* v4.34 A/D-1: 太陽光のシャドウマップ（2048×2048のレンダーターゲット）も解放する。従来はシーンから外すだけで、ホール毎に1枚ずつGPUに残留し info.memory.textures が +1/読み込みで増え続けていた（v4.33 で8回読み込み 24→31 を実測。プローブ tex434b で前ホール分のシャドウマップを dispose すると -1 になることで原因確定。シャツ CanvasTexture・クローンテクスチャは既に解放されており無実）。18H のフリーラウンドでは約18枚分（2048×2048 の深度テクスチャ）が溜まる計算で、iPhone の途中停止（安定性最優先課題）の危険因子だった。 */
       });
@@ -4524,7 +4552,7 @@ return;
       const put = (name, parent, flip) => {
         const tpl = P[name]; if(!tpl || !parent) return null;
         const o = tpl.clone();
-        o.traverse((n) => { if(n.isMesh){ n.castShadow = true; n.userData.hqPart = true; const mn = n.material && n.material.name; if(mn && SLOT[mn]) n.material = SLOT[mn]; } });
+        o.traverse((n) => { if(n.isMesh){ n.castShadow = true; n.userData.hqPart = true; const mn = n.material && n.material.name; if(mn && SLOT[mn]){ n.material = SLOT[mn]; n.userData.hqSlotMat = true; /* v4.47 B: SLOT マテリアルに差し替えた印。loadHole の走査はこの印があるものだけマテリアルを破棄し、印なし（テンプレート共有マテリアル）は破棄しない */ } } });
         if(flip){ o.rotation.y += Math.PI; o.position.x *= -1; o.position.z *= -1; }
         parent.add(o);
         return o;
