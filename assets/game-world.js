@@ -78,7 +78,7 @@
     };
     var TL = new THREE.TextureLoader(window.HQW._lm);
     /* v4.9: アセット版数（boot 層の __GOAT_AV__ と連動）。テクスチャ/GLB の URL に付与する */
-    var AVQ = '?v=' + (window.__GOAT_AV__ || '4.49');
+    var AVQ = '?v=' + (window.__GOAT_AV__ || '4.50');
     function loadTex(name, srgb, rx, ry){
     var t = TL.load('assets/textures/' + name + '.png' + AVQ, function(){
       window.HQW._ready[name] = 1;
@@ -3390,10 +3390,13 @@ scene.remove(m.mesh);
       miniCtx.beginPath(); miniCtx.arc(cx, cy, W * 0.48 - 0.5, 0, Math.PI * 2); miniCtx.stroke();
 
       /* 方位注釈（北＝決戦の門の方角） */
-      miniCtx.font = "bold 9px 'Noto Sans JP', sans-serif";
+      /* v4.50 A-1: ミニマップの「N」を 9px → 15px に拡大（canvas 156px を表示 104px に縮小するため
+         従来は画面上で約6pxしかなく読めなかった。15px で表示約10pxになる。色・配置は不変。
+         描く位置も +11 → +15 に下げ、文字の上端が円盤の白フチ（上端 y≈4.1）に重ならないようにした）。 */
+      miniCtx.font = "bold 15px 'Noto Sans JP', sans-serif";
       miniCtx.textAlign = "center";
       miniCtx.fillStyle = "#17530f";
-      miniCtx.fillText("N", cx, cy - W * 0.48 + 11);
+      miniCtx.fillText("N", cx, cy - W * 0.48 + 15);
 
       /* 注釈マーカー用ヘルパー（白ハロー＋細い濃縁で、明るい紙面でも判別できるように） */
       function haloDot(x, y, r, fill, edge) {
