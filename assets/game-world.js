@@ -78,7 +78,7 @@
     };
     var TL = new THREE.TextureLoader(window.HQW._lm);
     /* v4.9: アセット版数（boot 層の __GOAT_AV__ と連動）。テクスチャ/GLB の URL に付与する */
-    var AVQ = '?v=' + (window.__GOAT_AV__ || '4.48');
+    var AVQ = '?v=' + (window.__GOAT_AV__ || '4.49');
     function loadTex(name, srgb, rx, ry){
     var t = TL.load('assets/textures/' + name + '.png' + AVQ, function(){
       window.HQW._ready[name] = 1;
@@ -1896,7 +1896,7 @@ if(isFinite(px) && isFinite(pz) && Math.abs(px) <= 600 && Math.abs(pz) <= 600){ 
           new THREE.MeshStandardMaterial({ color: 0x222742, roughness: 0.4, metalness: 0.5 }));
         ped.position.y = 0.28;
         var ring = new THREE.Mesh(new THREE.RingGeometry(1.75, 2.1, 32),
-          new THREE.MeshBasicMaterial({ color: colorHex, side: THREE.DoubleSide, transparent: true, opacity: 0.85 }));
+          new THREE.MeshBasicMaterial({ color: colorHex, side: THREE.DoubleSide, transparent: true, opacity: 0.85, depthWrite: false })); /* v4.49 A-1: 半透明オーバーレイは深度を書かない（v4.15 の雲と同型。重なった半透明物同士で後方の画素が深度テストで欠けるため） */
         ring.rotation.x = -Math.PI / 2; ring.position.y = 0.1;
         var crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.68, 0),
           new THREE.MeshStandardMaterial({ color: colorHex, emissive: colorHex, emissiveIntensity: 0.45, roughness: 0.15, metalness: 0.8 }));
@@ -1932,7 +1932,7 @@ if(isFinite(px) && isFinite(pz) && Math.abs(px) <= 600 && Math.abs(pz) <= 600){ 
       scene.add(subTrialTargetMesh);
       var pillarBeam = new THREE.Mesh(
         new THREE.CylinderGeometry(0.45, 0.45, 18, 16, 1, true),
-        new THREE.MeshBasicMaterial({ color: 0x5ce1e6, transparent: true, opacity: 0.22, side: THREE.DoubleSide })
+        new THREE.MeshBasicMaterial({ color: 0x5ce1e6, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false }) /* v4.49 A-1: 半透明オーバーレイは深度を書かない（v4.15 の雲と同型） */
       );
       pillarBeam.position.set(stX, stY + 6, stZ);
       scene.add(pillarBeam);
@@ -1950,7 +1950,7 @@ if(isFinite(px) && isFinite(pz) && Math.abs(px) <= 600 && Math.abs(pz) <= 600){ 
       arch.position.y = 8.4;
       duelPortalMesh = new THREE.Mesh(
         new THREE.CircleGeometry(3.5, 32),
-        new THREE.MeshBasicMaterial({ color: 0xffd875, transparent: true, opacity: 0.55, side: THREE.DoubleSide })
+        new THREE.MeshBasicMaterial({ color: 0xffd875, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }) /* v4.49 A-1: 半透明オーバーレイは深度を書かない（v4.15 の雲と同型） */
       );
       duelPortalMesh.position.y = 4.2;
       duelGateGroup.add(p1, p2, arch, duelPortalMesh);
@@ -2277,7 +2277,7 @@ scene.remove(m.mesh);
         /* 闇の瘴気オーラリング */
         var miasma = new THREE.Mesh(
           new THREE.RingGeometry(0.75, 1.25, 24),
-          new THREE.MeshBasicMaterial({ color: 0x9b30ff, side: THREE.DoubleSide, transparent: true, opacity: 0.68 })
+          new THREE.MeshBasicMaterial({ color: 0x9b30ff, side: THREE.DoubleSide, transparent: true, opacity: 0.68, depthWrite: false }) /* v4.49 A-1: 半透明オーバーレイは深度を書かない（v4.15 の雲と同型。重なった半透明物同士で後方の画素が深度テストで欠けるため） */
         );
         miasma.rotation.x = -Math.PI / 2;
         miasma.position.y = 0.08;
@@ -2370,7 +2370,7 @@ scene.remove(m.mesh);
     var PICKUPS = [];
     (function spawnBallPickups() {
       var ballMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.25, metalness: 0.1, emissive: 0x333322 });
-      var ringMat = new THREE.MeshBasicMaterial({ color: 0xffe699, side: THREE.DoubleSide, transparent: true, opacity: 0.65 });
+      var ringMat = new THREE.MeshBasicMaterial({ color: 0xffe699, side: THREE.DoubleSide, transparent: true, opacity: 0.65, depthWrite: false }); /* v4.49 A-1: 半透明オーバーレイは深度を書かない（v4.15 の雲と同型） */
       var pts = [
         [-16, -12], [15, -24], [26, 22], [-28, 12], [8, -32], [-8, -22], [32, -10], [-36, -12]
       ];
@@ -2434,14 +2434,14 @@ scene.remove(m.mesh);
 
     function spawnPillarFX(x, z, colorHex, radius, height, dur) {
       var y = terrainY(x, z);
-      var mat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.85, side: THREE.DoubleSide });
+      var mat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false }); /* v4.49 A-1: 半透明オーバーレイは深度を書かない（v4.15 の雲と同型） */
       var cyl = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.65, radius, height, 20, 1, true), mat);
       cyl.position.set(x, y + height * 0.5, z);
       scene.add(cyl);
       FX_LIST.push({ mesh: cyl, age: 0, dur: dur || 0.55, kind: "pillar" });
 
       var ring = new THREE.Mesh(new THREE.RingGeometry(0.4, radius * 1.3, 28),
-        new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.9, side: THREE.DoubleSide }));
+        new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false })); /* v4.49 A-1: 半透明オーバーレイは深度を書かない（v4.15 の雲と同型） */
       ring.rotation.x = -Math.PI / 2;
       ring.position.set(x, y + 0.14, z);
       scene.add(ring);
@@ -2451,7 +2451,7 @@ scene.remove(m.mesh);
     function spawnGroundGroove(x, z, rotY, colorHex) {
       var m = new THREE.Mesh(
         new THREE.PlaneGeometry(0.65, 2.2),
-        new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.78, side: THREE.DoubleSide })
+        new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.78, side: THREE.DoubleSide, depthWrite: false }) /* v4.49 A-1: 半透明オーバーレイは深度を書かない（v4.15 の雲と同型） */
       );
       m.rotation.x = -Math.PI / 2;
       m.rotation.z = -rotY;
@@ -2466,7 +2466,7 @@ scene.remove(m.mesh);
         var a = (i / 6) * Math.PI * 2;
         var claw = new THREE.Mesh(
           new THREE.PlaneGeometry(0.42, isSandBlind ? 7.5 : 5.2),
-          new THREE.MeshBasicMaterial({ color: isSandBlind ? 0xf6d365 : 0xffffff, transparent: true, opacity: 0.9, side: THREE.DoubleSide })
+          new THREE.MeshBasicMaterial({ color: isSandBlind ? 0xf6d365 : 0xffffff, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false }) /* v4.49 A-1: 半透明オーバーレイは深度を書かない（v4.15 の雲と同型） */
         );
         claw.rotation.x = -Math.PI / 2;
         claw.rotation.z = a;
@@ -2478,7 +2478,7 @@ scene.remove(m.mesh);
         /* バンカー砂煙ドーム（目くらましスタン発動！） */
         var dome = new THREE.Mesh(
           new THREE.SphereGeometry(5.5, 18, 12),
-          new THREE.MeshBasicMaterial({ color: 0xe8c987, transparent: true, opacity: 0.62, wireframe: false })
+          new THREE.MeshBasicMaterial({ color: 0xe8c987, transparent: true, opacity: 0.62, wireframe: false, depthWrite: false }) /* v4.49 A-1: 半透明オーバーレイは深度を書かない（v4.15 の雲と同型） */
         );
         dome.position.set(x, y + 1.2, z);
         scene.add(dome);
@@ -2489,7 +2489,7 @@ scene.remove(m.mesh);
     function spawnHexRipple(x, z, colorHex) {
       var hex = new THREE.Mesh(
         new THREE.RingGeometry(0.45, 0.72, 6),
-        new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.85, side: THREE.DoubleSide })
+        new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false }) /* v4.49 A-1: 半透明オーバーレイは深度を書かない（v4.15 の雲と同型） */
       );
       hex.rotation.x = -Math.PI / 2;
       hex.position.set(x, terrainY(x, z) + 0.10, z);
@@ -2769,19 +2769,19 @@ scene.remove(m.mesh);
       var grp = new THREE.Group();
       var r1 = new THREE.Mesh(
         new THREE.RingGeometry(0.55, 0.82, 28),
-        new THREE.MeshBasicMaterial({ color: 0x5ce1e6, side: THREE.DoubleSide, transparent: true, opacity: 0.88 })
+        new THREE.MeshBasicMaterial({ color: 0x5ce1e6, side: THREE.DoubleSide, transparent: true, opacity: 0.88, depthWrite: false }) /* v4.49 A-1: 半透明オーバーレイは深度を書かない（v4.15 の雲と同型） */
       );
       r1.rotation.x = -Math.PI / 2;
       r1.position.y = 0.12;
       var r2 = new THREE.Mesh(
         new THREE.RingGeometry(0.18, 0.34, 20),
-        new THREE.MeshBasicMaterial({ color: 0xffd875, side: THREE.DoubleSide, transparent: true, opacity: 0.92 })
+        new THREE.MeshBasicMaterial({ color: 0xffd875, side: THREE.DoubleSide, transparent: true, opacity: 0.92, depthWrite: false }) /* v4.49 A-1: 半透明オーバーレイは深度を書かない（v4.15 の雲と同型） */
       );
       r2.rotation.x = -Math.PI / 2;
       r2.position.y = 0.14;
       var pin = new THREE.Mesh(
         new THREE.ConeGeometry(0.24, 0.85, 10),
-        new THREE.MeshBasicMaterial({ color: 0xffd875, transparent: true, opacity: 0.85 })
+        new THREE.MeshBasicMaterial({ color: 0xffd875, transparent: true, opacity: 0.85, depthWrite: false }) /* v4.49 A-1: 半透明オーバーレイは深度を書かない（v4.15 の雲と同型） */
       );
       pin.rotation.x = Math.PI;
       pin.position.y = 0.85;
