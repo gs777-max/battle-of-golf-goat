@@ -59,7 +59,7 @@ window.__goatDiagLoopOk = function(slot){ try{ var D = window.__GOAT_DIAG__; if(
   var TL = new THREE.TextureLoader(window.HQG._lm);
   /* v4.9: アセット版数（boot 層の __GOAT_AV__ と連動）。テクスチャ/GLB の URL に付与し、
      30日キャッシュ下でも版上げで確実に差し替わるようにする */
-  var AVQ = '?v=' + (window.__GOAT_AV__ || '4.50');
+  var AVQ = '?v=' + (window.__GOAT_AV__ || '4.51');
   var __WARM = /[?&]warmup=1/.test(location.search); /* v4.5: 先読み時はテクスチャを読み込まない */
   function loadTex(name, srgb, rx, ry){
     if(__WARM) return null;
@@ -3200,7 +3200,6 @@ class GolfGame{
         : [{x:teeCoord.x, z:teeCoord.z},
            {x:teeCoord.x + (pinCoord.x - teeCoord.x) * 0.6 + (hole.dogleg === "right" ? 14 : (hole.dogleg === "left" ? -14 : (hole.dogleg === "slight_right" ? 6 : (hole.dogleg === "slight_left" ? -6 : 0)))), z:teeCoord.z + (pinCoord.z - teeCoord.z) * 0.6},
            {x:pinCoord.x, z:pinCoord.z}];
-      console.log(`[Toda Public] Built 2WAY Hole ${hole.n} (Physical Hole ${ph}, isIN: ${hole.isIN}, Dogleg: ${hole.dogleg})`);
       return; // 戸田パブリック固有の構築完了
     }
 
