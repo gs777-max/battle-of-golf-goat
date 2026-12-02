@@ -5,7 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7' fill='%23ffd059'/%3E%3Ccircle cx='8' cy='8' r='7' fill='none' stroke='%23a67c00' stroke-width='1'/%3E%3C/svg%3E"> <!-- v4.36 A-2: favicon 404 解消（data-URI） -->
-  <title>BATTLE OF GOLF - GOAT | Next-Gen 3D Action RPG World v4.52 | WebGL版</title>
+  <title>BATTLE OF GOLF - GOAT | Next-Gen 3D Action RPG World v4.53 | WebGL版</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Noto+Sans+JP:wght@400;700;900&family=Noto+Serif+JP:wght@700;900&display=swap">
@@ -826,19 +826,23 @@
       #minimap { width: 104px !important; height: 104px !important; }
     }
   </style>
-<script src="assets/diag-overlay.js?v=4.52"></script>
+<script src="assets/diag-overlay.js?v=4.53"></script>
 <script type="importmap">
 {"imports":{
- "three": "./assets/lib/r180/three.module.js?v=4.52",
+ "three": "./assets/lib/r180/three.module.js?v=4.53",
  "three/addons/": "./assets/lib/r180/addons/",
- "three/addons/loaders/GLTFLoader.js": "./assets/lib/r180/addons/loaders/GLTFLoader.js?v=4.52",
- "three/addons/libs/meshopt_decoder.module.js": "./assets/lib/r180/addons/libs/meshopt_decoder.module.js?v=4.52"
+ "three/addons/loaders/GLTFLoader.js": "./assets/lib/r180/addons/loaders/GLTFLoader.js?v=4.53",
+ "three/addons/libs/meshopt_decoder.module.js": "./assets/lib/r180/addons/libs/meshopt_decoder.module.js?v=4.53"
 }}
 </script>
-<script type="module" src="assets/lib/r180/bootstrap-world.js?v=4.52"></script>
+<script type="module" src="assets/lib/r180/bootstrap-world.js?v=4.53"></script>
 </head>
 
 <body>
+
+<!-- v4.53 C-2: JavaScript 無効時の案内（JavaScript 有効時は描画されないため通常時の見た目・挙動は不変。v4.52 C-2 の index.html と同一文言） -->
+<noscript><div style="min-height:100vh;display:flex;align-items:center;justify-content:center;background:#05060c;color:#eef1fa;font-family:sans-serif;padding:24px;box-sizing:border-box;"><div style="max-width:520px;text-align:center;border:1px solid rgba(255,216,117,0.5);border-radius:16px;padding:32px 24px;background:rgba(12,15,28,0.9);"><div style="font-size:20px;font-weight:900;color:#ffd875;margin-bottom:12px;">BATTLE OF GOLF - GOAT</div><p style="font-size:15px;line-height:1.8;">このゲームは JavaScript を使っています。<br>ブラウザの設定で JavaScript を有効にしてから、もう一度開いてください。</p></div></div></noscript>
+
 
   <!-- v4.43: 読み込み表示（ワールドは従来ここが真っ暗だった。初フレームで消える） -->
   <div id="loading">
