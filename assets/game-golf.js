@@ -59,7 +59,7 @@ window.__goatDiagLoopOk = function(slot){ try{ var D = window.__GOAT_DIAG__; if(
   var TL = new THREE.TextureLoader(window.HQG._lm);
   /* v4.9: アセット版数（boot 層の __GOAT_AV__ と連動）。テクスチャ/GLB の URL に付与し、
      30日キャッシュ下でも版上げで確実に差し替わるようにする */
-  var AVQ = '?v=' + (window.__GOAT_AV__ || '4.55');
+  var AVQ = '?v=' + (window.__GOAT_AV__ || '4.56');
   var __WARM = /[?&]warmup=1/.test(location.search); /* v4.5: 先読み時はテクスチャを読み込まない */
   function loadTex(name, srgb, rx, ry){
     if(__WARM) return null;
@@ -2091,8 +2091,8 @@ class GolfGame{
       /* v4.28 A-2: グロー／コアのマテリアルと Group を使い回す（毎フレームの生成＋破棄をやめる。色・太さ・透明度は同一。ジオメトリだけ作り直す）。 */
       if(!this._traceMats) this._traceMats={};
       const glowCol = this.ball.phase==="putt_roll"?0x00ccff:this.ball.phase==="run"?0x33ff66:0xffaa00;
-      if(!this._traceMats[glowCol]) this._traceMats[glowCol]=new THREE.MeshBasicMaterial({color:glowCol, transparent:true, opacity:0.65});
-      if(!this._traceMats.white) this._traceMats.white=new THREE.MeshBasicMaterial({color:0xffffff, transparent:true, opacity:0.95});
+      if(!this._traceMats[glowCol]) this._traceMats[glowCol]=new THREE.MeshBasicMaterial({color:glowCol, transparent:true, opacity:0.65, depthWrite:false}); /* v4.56 A-1: 弾道トレースは表示オーバーレイのため深度を書かない（v4.49 のワールド側と同型） */
+      if(!this._traceMats.white) this._traceMats.white=new THREE.MeshBasicMaterial({color:0xffffff, transparent:true, opacity:0.95, depthWrite:false}); /* v4.56 A-1: 同上（トレースの白コア） */
       if(!this._traceGroup) this._traceGroup=new THREE.Group();
       const glowGeo = new THREE.TubeGeometry(curve, segs, 0.08, 6, false);
       const glowMat = this._traceMats[glowCol];
@@ -2108,7 +2108,7 @@ class GolfGame{
     }catch(e){
       // 点が極端に近い等でTubeGeometry失敗時はLineにフォールバック
       const geo=new THREE.BufferGeometry().setFromPoints(this._curTracePoints);
-      const mat=new THREE.LineBasicMaterial({color:col,transparent:true,opacity:0.88});
+      const mat=new THREE.LineBasicMaterial({color:col,transparent:true,opacity:0.88,depthWrite:false}); /* v4.56 A-1: トレースのフォールバック線も深度を書かない */
       this._curTraceLine=new THREE.Line(geo,mat);
       this.scene.add(this._curTraceLine);
     }
@@ -2121,13 +2121,13 @@ class GolfGame{
       try{
         const curve=new THREE.CatmullRomCurve3(this._curTracePoints);
         const tubeGeo=new THREE.TubeGeometry(curve,Math.min(80,this._curTracePoints.length*2),0.035,5,false);
-        const tubeMat=new THREE.MeshBasicMaterial({color:0xffcc00,transparent:true,opacity:0.5});
+        const tubeMat=new THREE.MeshBasicMaterial({color:0xffcc00,transparent:true,opacity:0.5,depthWrite:false}); /* v4.56 A-1: 確定後の弾道チューブも深度を書かない */
         const finalLine=new THREE.Mesh(tubeGeo,tubeMat);
         this.scene.add(finalLine);
         this.traceLines.push(finalLine);
       }catch(e){
         const geo=new THREE.BufferGeometry().setFromPoints(this._curTracePoints);
-        const mat=new THREE.LineBasicMaterial({color:0xffcc00,transparent:true,opacity:0.55});
+        const mat=new THREE.LineBasicMaterial({color:0xffcc00,transparent:true,opacity:0.55,depthWrite:false}); /* v4.56 A-1: 確定後の弾道ラインも深度を書かない */
         const finalLine=new THREE.Line(geo,mat);
         this.scene.add(finalLine);
         this.traceLines.push(finalLine);
@@ -2147,7 +2147,7 @@ class GolfGame{
       const markGeo=new THREE.RingGeometry(0.35,0.55,16);
       const markMat=new THREE.MeshBasicMaterial({
         color:surf==="bunker"?0xffaa00:surf==="rough"?0x66ff66:surf==="green"?0x44ddff:0xffdd33,
-        transparent:true,opacity:0.75,side:THREE.DoubleSide
+        transparent:true,opacity:0.75,side:THREE.DoubleSide,depthWrite:false /* v4.56 A-1: 着地点マーカーのリングも深度を書かない */
       });
       const mark=new THREE.Mesh(markGeo,markMat);
       mark.rotation.x=-Math.PI/2;
@@ -4948,14 +4948,14 @@ put('earL', J.head, true); put('earR', J.head, true); put('nose', J.head, true);
     for(let i=0;i<20;i++){const s=i*3,e=s+2;pts.push(new THREE.Vector3(0,0.25,-s),new THREE.Vector3(0,0.25,-e));}
     this.aimLineMesh=new THREE.LineSegments(
       new THREE.BufferGeometry().setFromPoints(pts),
-      new THREE.LineBasicMaterial({color:0xffffff,transparent:true,opacity:0.80})
+      new THREE.LineBasicMaterial({color:0xffffff,transparent:true,opacity:0.80,depthWrite:false}) /* v4.56 A-1: エイムの方向ラインは表示オーバーレイのため深度を書かない（v4.49 のワールド側と同型。透明な地面デカールに隠れて途切れる実害あり） */
     );
     this.scene.add(this.aimLineMesh);
 
     // ---- 先端コーン矢印（やや大きめ） ----
     this.aimArrowMesh=new THREE.Mesh(
       new THREE.ConeGeometry(1.1,2.6,10),
-      new THREE.MeshBasicMaterial({color:0xffd700,transparent:true,opacity:0.95})
+      new THREE.MeshBasicMaterial({color:0xffd700,transparent:true,opacity:0.95,depthWrite:false}) /* v4.56 A-1: エイムの先端コーン矢印も深度を書かない */
     );
     this.scene.add(this.aimArrowMesh);
 
@@ -4972,7 +4972,7 @@ put('earL', J.head, true); put('earR', J.head, true); put('nose', J.head, true);
     const arrowGeo=new THREE.ShapeGeometry(arrowShape);
     arrowGeo.rotateX(-Math.PI/2); // 地面に寝かせる
     const arrowMat=new THREE.MeshBasicMaterial({
-      color:0xffee00,transparent:true,opacity:0.88,side:THREE.DoubleSide
+      color:0xffee00,transparent:true,opacity:0.88,side:THREE.DoubleSide,depthWrite:false /* v4.56 A-1: 地面のフラット矢印も深度を書かない */
     });
     this.dirArrowMesh=new THREE.Mesh(arrowGeo,arrowMat);
     this.dirArrowMesh.visible=false;
@@ -5004,7 +5004,7 @@ put('earL', J.head, true); put('earR', J.head, true); put('nose', J.head, true);
     for(let i=0;i<12;i++){
       const g=new THREE.CircleGeometry(0.42,8);g.rotateX(-Math.PI/2);
       const d=new THREE.Mesh(g,new THREE.MeshBasicMaterial({
-        color:i<11?0xffaa00:0xff3300,transparent:true,opacity:0.65
+        color:i<11?0xffaa00:0xff3300,transparent:true,opacity:0.65,depthWrite:false /* v4.56 A-1: 弾道ドットも深度を書かない */
       }));
       d.visible=false;this.scene.add(d);this.aimDots.push(d);
     }
@@ -5012,7 +5012,7 @@ put('earL', J.head, true); put('earR', J.head, true); put('nose', J.head, true);
     // ---- ターゲットリング ----
     const rg=new THREE.RingGeometry(3,5,32);rg.rotateX(-Math.PI/2);
     this.targetRingMesh=new THREE.Mesh(rg,new THREE.MeshBasicMaterial({
-      color:0x00ffaa,transparent:true,opacity:0.55,side:THREE.DoubleSide
+      color:0x00ffaa,transparent:true,opacity:0.55,side:THREE.DoubleSide,depthWrite:false /* v4.56 A-1: ターゲットリングも深度を書かない */
     }));
     this.targetRingMesh.visible=false;this.scene.add(this.targetRingMesh);
 
