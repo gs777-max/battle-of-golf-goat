@@ -59,7 +59,7 @@ window.__goatDiagLoopOk = function(slot){ try{ var D = window.__GOAT_DIAG__; if(
   var TL = new THREE.TextureLoader(window.HQG._lm);
   /* v4.9: アセット版数（boot 層の __GOAT_AV__ と連動）。テクスチャ/GLB の URL に付与し、
      30日キャッシュ下でも版上げで確実に差し替わるようにする */
-  var AVQ = '?v=' + (window.__GOAT_AV__ || '4.56');
+  var AVQ = '?v=' + (window.__GOAT_AV__ || '4.57');
   var __WARM = /[?&]warmup=1/.test(location.search); /* v4.5: 先読み時はテクスチャを読み込まない */
   function loadTex(name, srgb, rx, ry){
     if(__WARM) return null;
@@ -3737,7 +3737,14 @@ const bCntGreen=Math.min(bunkerCount,5);
       ig.position.set(gX,0.25,gZv);
       const ocean=new THREE.PlaneGeometry(110,110);ocean.rotateX(-Math.PI/2);
       this.scene.add(new THREE.Mesh(ocean,new THREE.MeshBasicMaterial({color:0x0c4280,transparent:true,opacity:0.93})));
-      this.obZones.push([new THREE.Vector2(-55,gZv-55),new THREE.Vector2(55,gZv-55),new THREE.Vector2(55,gZv+55),new THREE.Vector2(-55,gZv+55)]);
+      /* v4.57 B-1: アイランドグリーンの池はティー際からグリーンまで続くが、OB矩形は
+         グリーン中心±55だけで、池の手前約78単位（z=-77.89〜-5）が OB 外だった。
+         そこに落ちた球は池底（実測: z=-12 の球が y=-1.5 で停止）に残り、
+         ペナルティも復帰もなく、次打のエイム表示が水面下に沈んで見えない状態に
+         なった。矩形の手前縁をティー際（z=-5）まで伸ばし、見えている池全体を
+         OB にする。池底の地形・水面・ペナルティ処理自体は不変（既存の
+         _triggerOB 経路＝+1打・安全位置へ復帰を使う）。 */
+      this.obZones.push([new THREE.Vector2(-55,gZv-55),new THREE.Vector2(55,gZv-55),new THREE.Vector2(55,-5),new THREE.Vector2(-55,-5)]);
     }
 
     // ═══════════════════════════════════════════════════════
