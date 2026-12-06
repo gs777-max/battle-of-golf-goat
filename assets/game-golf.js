@@ -59,7 +59,7 @@ window.__goatDiagLoopOk = function(slot){ try{ var D = window.__GOAT_DIAG__; if(
   var TL = new THREE.TextureLoader(window.HQG._lm);
   /* v4.9: アセット版数（boot 層の __GOAT_AV__ と連動）。テクスチャ/GLB の URL に付与し、
      30日キャッシュ下でも版上げで確実に差し替わるようにする */
-  var AVQ = '?v=' + (window.__GOAT_AV__ || '4.57');
+  var AVQ = '?v=' + (window.__GOAT_AV__ || '4.58');
   var __WARM = /[?&]warmup=1/.test(location.search); /* v4.5: 先読み時はテクスチャを読み込まない */
   function loadTex(name, srgb, rx, ry){
     if(__WARM) return null;
@@ -552,7 +552,9 @@ class FXManager {
       });
       const ring = new THREE.Mesh(ringGeo, ringMat);
       ring.rotation.x = -Math.PI / 2;
-      ring.position.set(pos.x, pos.y + 0.05, pos.z);
+      // v4.58 C-1: 水没時の着弾位置は池底（y<0）のため、水面（y=0）にリングを置く。
+      // 従来は pos.y+0.05 で水中に沈み見えなかった。
+      ring.position.set(pos.x, Math.max(pos.y, 0) + 0.05, pos.z);
       this.scene.add(ring);
       this.rings.push({ mesh: ring, scale: 1.0, opacity: 0.85 });
       return;
@@ -1334,12 +1336,24 @@ class Ball{
         this.position.copy(this.carryEndPos);
         this.position.y=getGY(this.position.x,this.position.z)+0.03;
         this.landedSurface=getSurf(this.position.x,this.position.z);
+        // v4.58 C-1: 水面下に着弾した場合は "water" とする。getSurf は水を返さないため、
+        // 既存の水没音（playLanded "water"）と波紋リング（createDivot "water"）の分岐に
+        // 到達しなかった。水ボックス内かつボールの y が水面（0.05）以下であること。
+        // y の条件を水面に合わせるのは、ボックス内の土手（地形 y=0.43 など）に落ちた球を
+        // 水と誤判定しないため（checkOB の maxY=0.5 は OB 判定のまま不変）。
+        // グリーンは checkOB と同じく水にしない。
+        if(this.landedSurface!=="green"&&typeof window!=="undefined"&&window._waterBoxes){
+          for(const wb of window._waterBoxes){
+            if(this.position.x>=wb.minX&&this.position.x<=wb.maxX&&this.position.z>=wb.minZ&&this.position.z<=wb.maxZ&&this.position.y<=0.1){this.landedSurface="water";break;}
+          }
+        }
         if(this.onLanded)this.onLanded(this.landedSurface,this.position.clone());
         this.phase="run";this.runElapsed=0;
         this.runStartPos.copy(this.position);
         // ★ ライ別ラン補正
         if(this.landedSurface==="rough"){this.runDist*=0.4;this.runTime*=0.7;}
         else if(this.landedSurface==="bunker"){this.runDist*=0.05;this.runTime*=0.3;}
+        else if(this.landedSurface==="water"){this.runDist*=0.05;this.runTime*=0.3;} // v4.58 C-1: 水没は沈むのでほぼランしない（バンカーと同じ）
         else if(this.landedSurface==="green"){this.runDist*=0.45;this.runTime*=0.8;}
         this.runEndPos.set(
           this.runStartPos.x+this._aimSx*this.runDist,
@@ -3745,6 +3759,11 @@ const bCntGreen=Math.min(bunkerCount,5);
          OB にする。池底の地形・水面・ペナルティ処理自体は不変（既存の
          _triggerOB 経路＝+1打・安全位置へ復帰を使う）。 */
       this.obZones.push([new THREE.Vector2(-55,gZv-55),new THREE.Vector2(55,gZv-55),new THREE.Vector2(55,-5),new THREE.Vector2(-55,-5)]);
+      // v4.58 C-1: アイランドグリーンの池を水ボックスに登録する。従来は水面の見た目だけで
+      // _waterBoxes には無かったため、水没音・波紋の判定と checkOB の水判定が池に届かなかった。
+      // 範囲は OB 矩形（B-1 でティー際まで拡張したもの）と同一＝見えている池全体。グリーンの島は y=0.52>maxY のため水にならない。
+      // 副次効果：池の中に木が立たなくなり、ミニマップに池（ペナルティエリア）が描かれる。
+      window._waterBoxes.push({minX:-55,maxX:55,minZ:gZv-55,maxZ:-5,maxY:0.5});
     }
 
     // ═══════════════════════════════════════════════════════
@@ -4810,7 +4829,10 @@ put('earL', J.head, true); put('earR', J.head, true); put('nose', J.head, true);
         let bad = false;
         if(this._bunkerZones) for(const bz of this._bunkerZones){ if(Math.hypot(x - bz.x, z - bz.z) < bz.r + 3.5){ bad = true; break; } }
         if(bad) continue;
-        if(window._waterBoxes) for(const wb of window._waterBoxes){ if(x > wb.minX - 2 && x < wb.maxX + 2 && z > wb.minZ - 2 && z < wb.maxZ + 2){ bad = true; break; } }
+        // v4.58 C-1: 水ボックス内でも地形が水面（y=0.05）より高い土手には木を立てる。
+        // 従来はボックス内を一律に避けていたため、アイランドグリーンの池の土手の木まで消えて
+        // 池の縁が寂しくなった。地形が水面下の場所（本当に水の中）だけ木を避ける。
+        if(window._waterBoxes) for(const wb of window._waterBoxes){ if(x > wb.minX - 2 && x < wb.maxX + 2 && z > wb.minZ - 2 && z < wb.maxZ + 2 && this.getGY(x, z) < 0.05){ bad = true; break; } }
         if(bad) continue;
         const y = this.getGY(x, z);
         const sc = 0.9 + rnd() * 0.9;
@@ -6237,7 +6259,7 @@ put('earL', J.head, true); put('earR', J.head, true); put('nose', J.head, true);
     const ph=this.ball.phase;
     const ht=Math.round(this.ball.maxHeight*10)/10;
     const windTag=this.weather&&this.weather.windStrength>3?` | 💨${this.weather.windStrength.toFixed(1)}m/s`:"";
-    var _fbTxt=ph==="carry"?`✈️ キャリー ${dist}yd | 高さ${ht}yd | ~${total}yd${windTag}`:ph==="run"?`🌿 ラン ${dist}yd (着地面:${this.ball.landedSurface==="rough"?"ラフ":this.ball.landedSurface==="bunker"?"バンカー":"FW"})`:ph==="putt_roll"?`⛳ ロール ${dist}yd`:"";
+    var _fbTxt=ph==="carry"?`✈️ キャリー ${dist}yd | 高さ${ht}yd | ~${total}yd${windTag}`:ph==="run"?`🌿 ラン ${dist}yd (着地面:${this.ball.landedSurface==="rough"?"ラフ":this.ball.landedSurface==="bunker"?"バンカー":this.ball.landedSurface==="water"?"池":"FW"})`:ph==="putt_roll"?`⛳ ロール ${dist}yd`:""; // v4.58 C-1: 水着弾は「池」と表示
     if(_fbTxt!==this._lastFlightTxt){ bar.textContent=_fbTxt; this._lastFlightTxt=_fbTxt; }
   }
 
