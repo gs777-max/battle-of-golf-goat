@@ -1,4 +1,4 @@
-import { boot } from './boot-common.js?v=4.58';
+import { boot } from './boot-common.js?v=4.59';
 boot({
   params: { antialias: true, powerPreference: 'high-performance' },
   gameSrc: 'assets/game-world.js'

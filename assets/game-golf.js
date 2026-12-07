@@ -59,7 +59,7 @@ window.__goatDiagLoopOk = function(slot){ try{ var D = window.__GOAT_DIAG__; if(
   var TL = new THREE.TextureLoader(window.HQG._lm);
   /* v4.9: アセット版数（boot 層の __GOAT_AV__ と連動）。テクスチャ/GLB の URL に付与し、
      30日キャッシュ下でも版上げで確実に差し替わるようにする */
-  var AVQ = '?v=' + (window.__GOAT_AV__ || '4.58');
+  var AVQ = '?v=' + (window.__GOAT_AV__ || '4.59');
   var __WARM = /[?&]warmup=1/.test(location.search); /* v4.5: 先読み時はテクスチャを読み込まない */
   function loadTex(name, srgb, rx, ry){
     if(__WARM) return null;
@@ -3744,6 +3744,13 @@ const bCntGreen=Math.min(bunkerCount,5);
         new THREE.Vector2(wx-wW/2,wz2-wH/2),new THREE.Vector2(wx+wW/2,wz2-wH/2),
         new THREE.Vector2(wx+wW/2,wz2+wH/2),new THREE.Vector2(wx-wW/2,wz2+wH/2)
       ]);
+      // v4.59 C-2: 汎用水ハザードも水ボックスに登録する（OB 矩形と同一範囲）。
+      // 従来は水面の見た目と OB 多角形だけで、水没音・波紋の判定（着弾 y<=0.1）に
+      // 届かなかった。Augusta 11番・12番・Pebble 6番の実測では矩形の約74〜82%が
+      // 水面下（地形 y<=0.07）のため、登録すれば音・波紋が到達する。OB の判定結果・
+      // getSurf・ペナルティ・水面の見た目は不変（水域はすでに全域 OB）。
+      // 副次効果：水域の中に木が立たなくなり、ミニマップに池が描かれる。
+      window._waterBoxes.push({minX:wx-wW/2,maxX:wx+wW/2,minZ:wz2-wH/2,maxZ:wz2+wH/2,maxY:0.5});
       } // end if(true)
     } // end waterDefs loop
     if(hole.name==="Island Green"){
