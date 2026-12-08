@@ -59,7 +59,7 @@ window.__goatDiagLoopOk = function(slot){ try{ var D = window.__GOAT_DIAG__; if(
   var TL = new THREE.TextureLoader(window.HQG._lm);
   /* v4.9: アセット版数（boot 層の __GOAT_AV__ と連動）。テクスチャ/GLB の URL に付与し、
      30日キャッシュ下でも版上げで確実に差し替わるようにする */
-  var AVQ = '?v=' + (window.__GOAT_AV__ || '4.59');
+  var AVQ = '?v=' + (window.__GOAT_AV__ || '4.60');
   var __WARM = /[?&]warmup=1/.test(location.search); /* v4.5: 先読み時はテクスチャを読み込まない */
   function loadTex(name, srgb, rx, ry){
     if(__WARM) return null;
@@ -554,7 +554,9 @@ class FXManager {
       ring.rotation.x = -Math.PI / 2;
       // v4.58 C-1: 水没時の着弾位置は池底（y<0）のため、水面（y=0）にリングを置く。
       // 従来は pos.y+0.05 で水中に沈み見えなかった。
-      ring.position.set(pos.x, Math.max(pos.y, 0) + 0.05, pos.z);
+      // v4.60 C-3: ラン入水では pos.y が土手の高さ（0.5超）になることがあるため、
+      // リングは常に水面（y=0.05）に置く。キャリー着弾時（pos.y<0）は従来どおり 0.05 になる。
+      ring.position.set(pos.x, 0.05, pos.z);
       this.scene.add(ring);
       this.rings.push({ mesh: ring, scale: 1.0, opacity: 0.85 });
       return;
@@ -1369,6 +1371,8 @@ class Ball{
       this.position.x=this.runStartPos.x+(this.runEndPos.x-this.runStartPos.x)*ease;
       this.position.z=this.runStartPos.z+(this.runEndPos.z-this.runStartPos.z)*ease;
       this.position.y=getGY(this.position.x,this.position.z)+0.03;
+      // v4.60 C-3: ランで水に入ったら水没音・波紋を出して沈む（キャリー着弾時と同じ条件）。
+      if(this._checkWaterEntry(getGY,getSurf)){this._stop(getGY,getSurf);return;}
       if(tRun>=1)this._stop(getGY,getSurf);
     } else if(this.phase==="putt_roll"){
       this.puttElapsed+=dt;
@@ -1389,10 +1393,45 @@ class Ball{
       this.position.x+=this.puttVel.x*dt;
       this.position.z+=this.puttVel.z*dt;
       this.position.y=getGY(this.position.x,this.position.z)+0.03;
+      // v4.60 C-3: パットロールで水に入ったときも水没音・波紋を出して沈む（ランと同じ条件）。
+      if(this._checkWaterEntry(getGY,getSurf)){this._stop(getGY,getSurf);return;}
       if(newSpd<0.06)this._stop(getGY,getSurf);
     }
     const d=Math.sqrt((this.position.x-this.startPos.x)**2+(this.position.z-this.startPos.z)**2);
     this.distanceTraveled=d;
+  }
+
+  // v4.60 C-3: ラン／パットロールで水に入ったかの判定。キャリー着弾時の水判定
+  // （1345行目付近）とは条件が違う。ラン中のボールは OB 多角形（高さ無条件）に
+  // よって水際の端で止められるため、水面（y<=0.1）まで下がる前に OB が発動して
+  // しまう（change600 1回目で実測：着弾の地形 y=2.26・OB 発動でも水没音なし）。
+  // したがって y 条件は付けず、ボックスへの「進入」そのものを水没とする
+  // （OB が付く場所＝水没音・波紋の出る場所、で一貫させる）。
+  // ただしキャリーでボックス内の土手に着弾した場合は C-1 の設計どおり水没音を
+  // 出さないため、ランの開始位置がすでにボックス内のときは発火しない。
+  // グリーンは除外（Augusta 12番の水ボックスはグリーンの裾と重なっている）。
+  // パットはグリーン上から転がり出すため開始位置の判定は要らない。
+  // 入水したら landedSurface="water" にし、既存の水没音・波紋の分岐
+  // （onLanded "water"）を呼んで true を返す。着弾時に水だった場合は
+  // runDist がほぼ0のため再発火しないが、二重防止のガードも入れてある。
+  // 呼ぶ側は真の場合ただちに _stop する（沈むのでラン／ロールを続けない）。
+  _checkWaterEntry(getGY,getSurf){
+    if(this.landedSurface==="water")return false;
+    if(typeof window==="undefined"||!window._waterBoxes)return false;
+    if(this.phase==="run"){
+      for(const wb of window._waterBoxes){
+        if(this.runStartPos.x>=wb.minX&&this.runStartPos.x<=wb.maxX&&this.runStartPos.z>=wb.minZ&&this.runStartPos.z<=wb.maxZ)return false;
+      }
+    }
+    for(const wb of window._waterBoxes){
+      if(this.position.x>=wb.minX&&this.position.x<=wb.maxX&&this.position.z>=wb.minZ&&this.position.z<=wb.maxZ){
+        if(getSurf(this.position.x,this.position.z)==="green")return false;
+        this.landedSurface="water";
+        if(this.onLanded)this.onLanded("water",this.position.clone());
+        return true;
+      }
+    }
+    return false;
   }
 
   _stop(getGY,getSurf){
