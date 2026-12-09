@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7' fill='%23ffd059'/%3E%3Ccircle cx='8' cy='8' r='7' fill='none' stroke='%23a67c00' stroke-width='1'/%3E%3C/svg%3E"> <!-- v4.36 A-2: favicon 404 解消（data-URI） -->
-<title>BATTLE OF GOLF - GOAT | WebGL版（v4.60）</title>
+<title>BATTLE OF GOLF - GOAT | WebGL版（v4.61）</title>
 <!-- v4.50 A-2: cdnjs への preconnect を削除（サイト内のどこからも cdnjs を読んでいないため。archive.org・Google Fonts の preconnect は使用中のため残す） -->
 <!-- v4.52 C-1: fonts.googleapis.com への dns-prefetch を削除（29行目の preconnect が DNS 解決を含むため重複。フォントの読み込み経路は不変） -->
 <link rel="preconnect" href="https://archive.org">
@@ -258,7 +258,12 @@
   .action-row { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 24px; }
   .bigbtn {
     background: linear-gradient(135deg, #b88b1e 0%, #7d5908 100%);
-    color: #fffaf0; border: 1px solid var(--gold); border-radius: 999px;
+    /* v4.61 C-4: 金色ボタンの白文字（#fffaf0）→黒文字。ボタン色は不変。
+       白文字の実測は中点 4.20・画素中央値 4.08（74.4%の列が 4.5未満）だった。
+       黒文字は始点 6.75／中点 4.81／終点 3.30（終点は文字のない角の値）。
+       .ghost／.ngplus は自前の文字色があり対象外。#toFreeBtn はティール背景のため
+       インラインで白文字を維持する。 */
+    color: #000; border: 1px solid var(--gold); border-radius: 999px;
     padding: 13px 36px; font-size: 15.5px; font-weight: 800; letter-spacing: 1px;
     cursor: pointer; transition: all 0.2s; box-shadow: 0 6px 24px rgba(200,145,20,0.38);
     touch-action: manipulation; /* v4.18: iOS のダブルタップズームを抑える */
@@ -501,7 +506,7 @@
   #narrText { font-size: 0.82rem !important; }
 }
 </style>
-<script src="assets/diag-overlay.js?v=4.60"></script>
+<script src="assets/diag-overlay.js?v=4.61"></script>
 </head>
 <body>
 
@@ -581,12 +586,12 @@
     <div class="action-row">
       <button class="bigbtn" id="continueBtn" style="display:none">▶ 中断地点から再開（レジューム）</button>
       <button class="bigbtn" id="toCharBtn">✦ 新たな旅を始める</button>
-      <button class="bigbtn" id="toFreeBtn" style="background:linear-gradient(135deg,#0e7d8a,#07525e);border-color:var(--cyan);box-shadow:0 6px 24px rgba(60,200,215,.35)">⛳ フリーラウンドへ</button>
+      <button class="bigbtn" id="toFreeBtn" style="color:#fffaf0;background:linear-gradient(135deg,#0e7d8a,#07525e);border-color:var(--cyan);box-shadow:0 6px 24px rgba(60,200,215,.35)">⛳ フリーラウンドへ</button>
       <button class="bigbtn ngplus" id="ngPlusBtn" style="display:none">🌟 周回プレイ（New Game+）</button>
       <button class="bigbtn ghost" id="loadSlotBtn">📂 セーブスロット（5枠）</button>
     </div>
     <div style="margin-top:16px;font-size:11.5px;color:#7e88ab;">
-      Complete Master Edition v4.60【WebGL版・新エンジン】｜ 全5エリア＋天空の神域 ｜ 全11コース3D決戦 ｜ 全11枠ギア80種 ｜ 四神波動MAX ｜ 5モード高速移動搭載
+      Complete Master Edition v4.61【WebGL版・新エンジン】｜ 全5エリア＋天空の神域 ｜ 全11コース3D決戦 ｜ 全11枠ギア80種 ｜ 四神波動MAX ｜ 5モード高速移動搭載
     </div>
     <div id="engineChip" style="margin-top:8px;font-size:11.5px;color:#ffd875;font-weight:700;">描画: 確認中…（ワールドに入ると実際に描いている方式が表示されます）</div>
   </div>

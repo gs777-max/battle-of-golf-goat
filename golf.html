@@ -6,21 +6,21 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7' fill='%23ffd059'/%3E%3Ccircle cx='8' cy='8' r='7' fill='none' stroke='%23a67c00' stroke-width='1'/%3E%3C/svg%3E"> <!-- v4.36 A-2: favicon 404 解消（data-URI） -->
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>BATTLE OF GOLF - GOAT | 3D Golf Battle v4.60 | WebGL版</title>
+<title>BATTLE OF GOLF - GOAT | 3D Golf Battle v4.61 | WebGL版</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Noto+Sans+JP:wght@300;400;700&family=Cinzel:wght@500;700&family=Noto+Serif+JP:wght@500;700&display=swap"> <!-- v4.53 C-1: 2件の stylesheet を1件に統合（4ファミリー・全ウェイト同一。curl 実測で @font-face 627件＝375+252件と一致） -->
 
 <script type="importmap">
 {"imports":{
- "three": "./assets/lib/r180/three.module.js?v=4.60",
+ "three": "./assets/lib/r180/three.module.js?v=4.61",
  "three/addons/": "./assets/lib/r180/addons/",
- "three/addons/loaders/GLTFLoader.js": "./assets/lib/r180/addons/loaders/GLTFLoader.js?v=4.60",
- "three/addons/libs/meshopt_decoder.module.js": "./assets/lib/r180/addons/libs/meshopt_decoder.module.js?v=4.60"
+ "three/addons/loaders/GLTFLoader.js": "./assets/lib/r180/addons/loaders/GLTFLoader.js?v=4.61",
+ "three/addons/libs/meshopt_decoder.module.js": "./assets/lib/r180/addons/libs/meshopt_decoder.module.js?v=4.61"
 }}
 </script>
-<script type="module" src="assets/lib/r180/bootstrap-golf.js?v=4.60"></script>
-<script src="assets/diag-overlay.js?v=4.60"></script>
+<script type="module" src="assets/lib/r180/bootstrap-golf.js?v=4.61"></script>
+<script src="assets/diag-overlay.js?v=4.61"></script>
 </head>
 <body>
 
@@ -883,7 +883,7 @@ html,body{width:100%;height:100%;min-height:-webkit-fill-available;overflow:hidd
   min-height:1em;text-shadow:0 0 4px rgba(255,215,0,0.3);
   max-width:140px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;
 }
-#shootBtn{font-family:'Orbitron',sans-serif;background:linear-gradient(135deg,#004f18,#00b83a);color:#fff;border:none;border-radius:12px;padding:11px 22px;font-size:0.9rem;font-weight:900;cursor:pointer;letter-spacing:0.08em;transition:all 0.1s;box-shadow:0 3px 14px rgba(0,200,60,0.4);-webkit-tap-highlight-color:transparent;}
+#shootBtn{font-family:'Orbitron',sans-serif;background:linear-gradient(135deg,#004f18,#00b83a);color:#000;/* v4.61 C-4: 白文字→濃色化（緑グラデーション上のコントラスト改善。実効規則は #centerControls #shootBtn） */border:none;border-radius:12px;padding:11px 22px;font-size:0.9rem;font-weight:900;cursor:pointer;letter-spacing:0.08em;transition:all 0.1s;box-shadow:0 3px 14px rgba(0,200,60,0.4);-webkit-tap-highlight-color:transparent;}
 #shootBtn:active{transform:scale(0.94);}
 #shootBtn.putt-mode{background:linear-gradient(135deg,#003366,#0066cc)!important;}
 #subBtns{display:flex;flex-direction:column;gap:3px;align-items:flex-end;}
@@ -1300,7 +1300,12 @@ html,body{width:100%;height:100%;min-height:-webkit-fill-available;overflow:hidd
   border-radius: 17px !important; letter-spacing: 0.12em !important;
   background: linear-gradient(135deg, #00882d, #00e64d) !important;
   box-shadow: 0 0 16px rgba(0, 230, 77, 0.5) !important;
-  color: #fff; border: none; cursor: pointer; user-select: none; touch-action: manipulation;
+  /* v4.61 C-4: SHOTボタンの白文字→黒文字。ボタン色は不変。白文字の実測は中央値 2.86・
+     4.5未満 100%だった（v4.50監査と同一方法）。黒文字は始点 4.56／中点 7.84／終点 12.43。
+     putt-mode の青グラデーションは本規則（ID 2個・!important）に特異性で負けるため
+     実際には緑のままで、黒文字の比も通常時と同じ（青で測った中点 4.67 は描画されない）。
+     next-hole-mode は color:#fff !important の自前規則が残り白文字のまま。 */
+  color: #000; border: none; cursor: pointer; user-select: none; touch-action: manipulation;
   display: flex; align-items: center; justify-content: center;
 }
 #shootBtn.putt-mode {
