@@ -78,7 +78,7 @@
     };
     var TL = new THREE.TextureLoader(window.HQW._lm);
     /* v4.9: アセット版数（boot 層の __GOAT_AV__ と連動）。テクスチャ/GLB の URL に付与する */
-    var AVQ = '?v=' + (window.__GOAT_AV__ || '4.61');
+    var AVQ = '?v=' + (window.__GOAT_AV__ || '4.62');
     function loadTex(name, srgb, rx, ry){
     var t = TL.load('assets/textures/' + name + '.png' + AVQ, function(){
       window.HQW._ready[name] = 1;
@@ -1062,7 +1062,7 @@ if(isFinite(px) && isFinite(pz) && Math.abs(px) <= 600 && Math.abs(pz) <= 600){ 
         var fnt = new THREE.Group();
         var pts = []; [[0.1, 0], [2.6, 0.15], [2.75, 0.5], [1.5, 0.62], [1.35, 1.5], [2.1, 1.62], [2.2, 1.95], [0.9, 2.05], [0.75, 2.8], [1.15, 2.9], [1.2, 3.2], [0.12, 3.3]].forEach(function (p) { pts.push(new THREE.Vector2(p[0], p[1])); });
         var fb = new THREE.Mesh(new THREE.LatheGeometry(pts, 22), marbM); fb.castShadow = true; fnt.add(fb);
-        var water = new THREE.Mesh(new THREE.CircleGeometry(2.35, 22), new THREE.MeshStandardMaterial({ color: 0x7ec8e8, roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.8 }));
+        var water = new THREE.Mesh(new THREE.CircleGeometry(2.35, 22), new THREE.MeshStandardMaterial({ color: 0x7ec8e8, roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.8, depthWrite: false })); /* v4.62 W-1: 半透明の噴水の水面は深度を書かない（v4.15 の雲・水面と同型。画素実験で後方の半透明物が 5,902画素欠けることを確認）。色・不透明度・形・配置は同一。 */
         water.rotation.x = -Math.PI / 2; water.position.y = 0.55; fnt.add(water);
         fnt.position.set(0, terrainY(0, -48), -48); scene.add(fnt);
         var st = new THREE.Group();
@@ -1131,7 +1131,7 @@ if(isFinite(px) && isFinite(pz) && Math.abs(px) <= 600 && Math.abs(pz) <= 600){ 
           var bz = new THREE.Group();
           var pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 2.0, 6), darkW); pole.position.y = 1.0; bz.add(pole);
           var basket = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.3, 0.5, 8, 1, true), darkW); basket.position.y = 2.15; bz.add(basket);
-          var flame = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.85, 8), new THREE.MeshStandardMaterial({ color: 0xffa63e, emissive: 0xff7b1c, emissiveIntensity: 2.4, transparent: true, opacity: 0.92 }));
+          var flame = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.85, 8), new THREE.MeshStandardMaterial({ color: 0xffa63e, emissive: 0xff7b1c, emissiveIntensity: 2.4, transparent: true, opacity: 0.92, depthWrite: false })); /* v4.62 W-2: 半透明の炎は深度を書かない（v4.15 の雲・水面と同型。画素実験で後方の半透明物が 5,994画素欠けることを確認）。色・不透明度・形・配置は同一。 */
           flame.position.y = 2.6; bz.add(flame);
           var bl = new THREE.PointLight(0xff8a3c, 1.3 * Math.PI, 20, 1); bl.position.y = 2.7; bz.add(bl);
           FLICKER_LIGHTS.push({ l: bl, base: 1.3, seed: Math.random() * 9 });
