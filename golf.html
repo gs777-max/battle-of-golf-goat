@@ -6,7 +6,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7' fill='%23ffd059'/%3E%3Ccircle cx='8' cy='8' r='7' fill='none' stroke='%23a67c00' stroke-width='1'/%3E%3C/svg%3E"> <!-- v4.36 A-2: favicon 404 解消（data-URI） -->
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>BATTLE OF GOLF - GOAT | 3D Golf Battle v4.65 | WebGL版</title>
+<title>BATTLE OF GOLF - GOAT | 3D Golf Battle v4.66 | WebGL版</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Noto+Sans+JP:wght@300;400;700&family=Cinzel:wght@500;700&family=Noto+Serif+JP:wght@500;700&display=swap"> <!-- v4.53 C-1: 2件の stylesheet を1件に統合（4ファミリー・全ウェイト同一。curl 実測で @font-face 627件＝375+252件と一致） -->
@@ -1935,6 +1935,68 @@ html,body{width:100%;height:100%;min-height:-webkit-fill-available;overflow:hidd
   body:not(.goat-duel):has(#shootBtn.putt-mode) #puttLineHint {
     bottom: calc(var(--sui-h, 74px) + 148px) !important;
   }
+}
+</style>
+
+<style>
+/* ===== v4.66: 対戦画面の44px未満ボタンのタップ領域拡大（見た目不変） =====
+   決定済み（2026-12-07）「見た目・配置・文字サイズは変えず、タップ領域だけ44px以上に
+   広げる」の実施。::after の透明なヒットエリアだけを広げ、ボタン本体の寸法・色・文字・
+   位置は一切変えない。getBoundingClientRect() の見た目寸法は変わらないため、対戦画面の
+   確定レイアウト測定（コース可視 545.09/556.09、パット数値行 [62,280]）は不変。
+   各方向の拡張量は、実機ジオメトリを測って隣の操作ボタンと重ならない範囲で決めた
+   （probe-tap66x-analyze.js / probe-tap66x-putt.js の実測値。隣との隙間から1pxの
+   余白を残す）。重なる箇所は無理に広げず、下記の技術的上限として残す。
+   【寸法の注意】::after はボタンの padding-box を基準にするため、border:1px の
+   ボタンでは指定値より実効が1px小さい。その分を +1px して補正済み（SHOT は border:none
+   のため補正なし）。
+   【技術的上限】(1)モバイルのクラブ/PIN切替ボタンは高さ 37/26pxまで（ボタン同士の
+   隙間が3〜9pxしかないため44pxの高さには届かない）。(2)ショットバー下端の約9pxは
+   情報バー（#goatInfoBar, z-index 9400）が上に重なっているため、下方向への拡張は
+   届かない（バーを動かすのはレイアウト変更になるため見送り）。このためモバイルの
+   SHOT（ティー時）はボタン部分 38px＋上のメーター帯（タップで同じくショット発動）
+   を合わせると機能上 44px、サブボタンは 26/22/約20pxまで。(3)デスクトップの
+   SHOT は高さ 44pxに到達（上はパワーメーター、下は画面端）。
+   【安全確認】SHOT 上方向の拡張はパワーメーターの領域にかかるが、メーターのタップも
+   同じショット発動（game-golf.js: メーター全体のクリック/タップでショット発動）のため
+   動作は変わらない。foldCardBtn の上方向は表示だけの対戦カードに約4pxかかる場合が
+   あるが、カードにタップ動作はないため誤作動しない。 */
+#btnClubPrev, #btnClubNext, #aimBtnL, #aimBtnR, #shootBtn,
+#btnTrajectoryToggle, #camBtn, #scoreBtn, #goatSpBtn { position: relative; }
+#btnClubPrev::after, #btnClubNext::after, #aimBtnL::after, #aimBtnR::after,
+#shootBtn::after, #btnTrajectoryToggle::after, #camBtn::after, #scoreBtn::after,
+#goatSpBtn::after, #foldCardBtn::after {
+  content: ""; position: absolute; display: block;
+  /* 透明・装飾なし。ヒットテストだけに使う（見た目への影響ゼロ）。 */
+  background: transparent; border: none; margin: 0; padding: 0;
+}
+/* --- デスクトップ（641px以上）：4つの切替ボタンとサブボタンは 44×44 に到達 --- */
+#btnClubPrev::after { top: -4px; right: -9px; bottom: -4px; left: -9px; }
+#btnClubNext::after { top: -4px; right: -8px; bottom: -4px; left: -9px; }
+#aimBtnL::after { top: -4px; right: -9px; bottom: -4px; left: -8px; }
+#aimBtnR::after { top: -4px; right: -9px; bottom: -4px; left: -9px; }
+#shootBtn::after { top: -6px; right: 0; bottom: -4px; left: 0; }
+#btnTrajectoryToggle::after, #camBtn::after, #scoreBtn::after { top: -4px; right: 0; bottom: -4px; left: 0; }
+/* --- モバイル（640px以下）：隙間に合わせた非対称の拡張。幅は全て44pxに到達 --- */
+@media (max-width: 640px) {
+  #btnClubPrev::after { top: -7px; right: -16px; bottom: -5px; left: -11px; }
+  #btnClubNext::after { top: -7px; right: -11px; bottom: -5px; left: -16px; }
+  #aimBtnL::after { top: -5px; right: -16px; bottom: -2px; left: -11px; }
+  #aimBtnR::after { top: -5px; right: -18px; bottom: -2px; left: -9px; }
+  /* SHOT（ティー時 42px → 上下1pxずつで44px。パット時 32px → 下12pxで44px） */
+  #shootBtn::after { top: -1px; right: 0; bottom: -1px; left: 0; }
+  #shootBtn.putt-mode::after { top: 0; right: 0; bottom: -12px; left: 0; }
+  /* サブボタン（弾道/CAM/SC）：縦積みで隙間2pxのため高さは 26/22/33px が上限
+     （下方向は情報バーが重なるため、実効は SC で約20pxまで） */
+  #btnTrajectoryToggle::after { top: -5px; right: 0; bottom: -1.5px; left: 0; }
+  #camBtn::after { top: -1.5px; right: 0; bottom: -1.5px; left: 0; }
+  #scoreBtn::after { top: -1.5px; right: 0; bottom: -12.5px; left: 0; }
+  /* 特殊ショットボタン（ティー時 32px → 上1px・下11pxで44px） */
+  #goatSpBtn::after { top: -2px; right: 0; bottom: -12px; left: 0; }
+  /* パット時はボタンが小さくなる（26px）ため、下方向を広げて44pxにする */
+  body:has(#shootBtn.putt-mode) #goatSpBtn::after { top: -5px; right: 0; bottom: -15px; left: 0; }
+  /* カード折りたたみボタン（23px → 上8px・下13pxで44px。幅は57.8pxで十分なため横は広げない） */
+  #foldCardBtn::after { top: -9px; right: 0; bottom: -14px; left: 0; }
 }
 </style>
 </body>
