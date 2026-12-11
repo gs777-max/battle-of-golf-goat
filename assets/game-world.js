@@ -36,6 +36,10 @@
     if(_worldLoadingHidden) return;
     _worldLoadingHidden = true;
     try{ if(_elWorldLoading) _elWorldLoading.style.display = "none"; }catch(e){}
+    /* v4.64 W-4: 初フレーム描画完了を親へ通知する（golf 先読みの開始合図。初回のみ）。
+       postToParent はファイル後方で定義されるため、ここでは直接 postMessage する。
+       25秒の安全策で消えた場合も同じ通知を送る（その場合は先読みが遅れて始まるだけ）。 */
+    try{ if(window.parent && window.parent !== window) window.parent.postMessage({ type: "goat:firstFrame" }, "*"); }catch(e){}
   }
   setTimeout(function(){ __hideWorldLoading(); }, 25000);
   (function(){
@@ -78,7 +82,7 @@
     };
     var TL = new THREE.TextureLoader(window.HQW._lm);
     /* v4.9: アセット版数（boot 層の __GOAT_AV__ と連動）。テクスチャ/GLB の URL に付与する */
-    var AVQ = '?v=' + (window.__GOAT_AV__ || '4.63');
+    var AVQ = '?v=' + (window.__GOAT_AV__ || '4.64');
     function loadTex(name, srgb, rx, ry){
     var t = TL.load('assets/textures/' + name + '.png' + AVQ, function(){
       window.HQW._ready[name] = 1;
@@ -4062,7 +4066,12 @@ scene.remove(m.mesh);
     spawnAreaMobs(null, []);
     updateHudNumbers();
     postToParent({ type: "goat:hello" });
-    animate();
+    /* v4.64 W-3: 初回 animate() を直接呼ばず rAF 経由にする。スクリプト評価→
+       シーン構築→初回レンダリング（シェーダコンパイル等）が1つの巨大タスクに
+       なるのを避け、評価タスクの終了後にブラウザが読み込み表示を描画でき、
+       待機中のテクスチャ/GLB 読み込みを進められるようにする。初フレームの
+       内容・描画結果は変わらない（animate() は先頭で次フレームを予約してから描画する）。 */
+    requestAnimationFrame(animate);
   
 ;
 
