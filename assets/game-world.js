@@ -82,7 +82,7 @@
     };
     var TL = new THREE.TextureLoader(window.HQW._lm);
     /* v4.9: アセット版数（boot 層の __GOAT_AV__ と連動）。テクスチャ/GLB の URL に付与する */
-    var AVQ = '?v=' + (window.__GOAT_AV__ || '4.64');
+    var AVQ = '?v=' + (window.__GOAT_AV__ || '4.65');
     function loadTex(name, srgb, rx, ry){
     var t = TL.load('assets/textures/' + name + '.png' + AVQ, function(){
       window.HQW._ready[name] = 1;
@@ -484,6 +484,7 @@ if(isFinite(px) && isFinite(pz) && Math.abs(px) <= 600 && Math.abs(pz) <= 600){ 
       else if (k === "pickup") { tone(880, 1320, 0.14, "sine", 0.12); }
       else if (k === "splash") { tone(380, 95, 0.32, "sine", 0.15); }
       else if (k === "hurt") { tone(135, 62, 0.25, "sawtooth", 0.20); }
+      else if (k === "coin") { tone(1320, 1760, 0.10, "triangle", 0.12); setTimeout(function () { tone(1760, 2093, 0.14, "triangle", 0.12); }, 90); } /* v4.65: コインのキラキラ音 */
     }
 
     /* =========================================================================
@@ -621,7 +622,8 @@ if(isFinite(px) && isFinite(pz) && Math.abs(px) <= 600 && Math.abs(pz) <= 600){ 
       uSunDir: { value: new THREE.Vector3(0.45, 0.48, -0.75).normalize() },
       uPure: { value: (AREA_IDX === 5 || IS_GOAT) ? 1.0 : 0.15 },
       uStorm: { value: 0.0 },
-      uFlash: { value: 0.0 }
+      uFlash: { value: 0.0 },
+      uNight: { value: 0.0 } /* v4.65: 夜イベント用（提灯ナイトゴルフ・月夜の天守決戦）。0=昼、1=夜。 */
     };
     var skyDome = new THREE.Mesh(
       new THREE.SphereGeometry(360, 36, 24),
@@ -639,7 +641,7 @@ if(isFinite(px) && isFinite(pz) && Math.abs(px) <= 600 && Math.abs(pz) <= 600){ 
         ].join("\n"),
         fragmentShader: [
           "uniform vec3 uTopDark, uHorDark, uTopPure, uHorPure, uSunDir;",
-          "uniform float uPure, uStorm, uFlash;",
+          "uniform float uPure, uStorm, uFlash, uNight;",
           "varying vec3 vWorldPos;",
           "void main(){",
           "  vec3 d = normalize(vWorldPos);",
@@ -651,6 +653,8 @@ if(isFinite(px) && isFinite(pz) && Math.abs(px) <= 600 && Math.abs(pz) <= 600){ 
           "  col += vec3(1.0, 0.88, 0.62) * pow(sunAmt, 24.0) * (0.35 + 0.65 * uPure);",
           "  col += vec3(1.0, 0.96, 0.84) * smoothstep(0.996, 0.9995, sunAmt) * 1.6;",
           "  col *= (1.0 - uStorm * 0.58);",
+          "  col *= (1.0 - uNight * 0.62);", /* v4.65: 夜は空全体を暗くする */
+          "  col += vec3(0.85, 0.90, 1.0) * pow(max(dot(d, normalize(vec3(-0.42, 0.55, 0.62))), 0.0), 160.0) * uNight * 1.1;", /* v4.65: 夜は月明かり */
           "  col += vec3(0.75, 0.84, 1.0) * uFlash;",
           "  gl_FragColor = vec4(col, 1.0);",
           "}"
@@ -1883,6 +1887,109 @@ if(isFinite(px) && isFinite(pz) && Math.abs(px) <= 600 && Math.abs(pz) <= 600){ 
       window.__TOWN44 = { added: added, bushes: placedB, rocks: placedR };
     })();
 
+    /* =========================================================================
+       v4.65: オープンワールド・イベントのデータ定義
+       buildFacilities（直後の IIFE）は評価時に即実行されるため、ビーコン生成で
+       使うデータはここ（buildFacilities より前）で定義する。関数本体は後方でよい
+       （関数宣言は巻き上げられるため）。進行記録は新キー goat_events_v1
+       （既存9キーは不変）。
+       ========================================================================= */
+    var EVENTS65_KEY = "goat_events_v1";
+    var EV65 = { v: 1, events: {}, quizAnswered: {} };
+    function loadEventSave65() {
+      try {
+        var raw = localStorage.getItem(EVENTS65_KEY);
+        if (raw) { var p = JSON.parse(raw); if (p && p.v === 1) EV65 = p; }
+      } catch (e) {}
+    }
+    function saveEventSave65() {
+      try { localStorage.setItem(EVENTS65_KEY, JSON.stringify(EV65)); } catch (e) {}
+    }
+    loadEventSave65();
+    function eventClears65(id) { return (EV65.events[id] && EV65.events[id].clears) || 0; }
+    function markEventClear65(id) {
+      if (!EV65.events[id]) EV65.events[id] = { clears: 0 };
+      EV65.events[id].clears++;
+      EV65.events[id].last = Date.now();
+      saveEventSave65();
+    }
+
+    /* 実行時状態 */
+    var EV = {
+      active: null,
+      targets: [],
+      eventMobs: [],
+      petals: null, petalWind: 0, petalRound: 0, petalScore: 0, petalTimer: 0,
+      buoy: null, buoySpots: [], buoyIdx: 0, buoyHits: 0,
+      eiffelLights: [], eiffelPhase: 0, eiffelT: 0, eiffelRound: 0, eiffelScore: 0,
+      putt: null,
+      hidden: [],
+      coinQuest: null,
+      duel: null,
+      shotsFired: 0,
+      wind: null
+    };
+
+    /* イベント設定（10種。座標は池・バンカー・既存ビーコンと重ならない場所を選定） */
+    var EVENTS65 = [
+      { id: "kyoto-lantern", area: 0, icon: "🏮", name: "提灯ナイトゴルフ", color: 0xff9f43, x: -30, z: -28,
+        label: "🏮 提灯ナイトゴルフ（夜の提灯を撃ち抜け！）",
+        desc: "提灯の灯りだけを頼りに打つ、夜のゴルフ。空に浮かぶ5つの提灯の灯りを波動ショットで撃ち抜こう。制限時間は90秒だよ。",
+        kind: "lantern" },
+      { id: "kyoto-sakura", area: 0, icon: "🌸", name: "桜吹雪チャレンジ", color: 0xff9ecf, x: 28, z: 12,
+        label: "🌸 桜吹雪チャレンジ（花びらが教える風向き）",
+        desc: "桜の花びらの流れが風向きを教えてくれる。花びらが流れる方向を当てよう。3回出題するよ。",
+        kind: "sakura" },
+      { id: "paris-seine", area: 1, icon: "🌊", name: "セーヌ川の水上ゴルフ", color: 0x5ce1e6, x: 8, z: -4,
+        label: "🌊 セーヌ川の水上ゴルフ（波にゆれる浮き的を狙え！）",
+        desc: "セーヌ川に浮かぶブイ（浮き的）を波動ショットで狙おう。ブイは波にゆれて動き、撃つたびに場所が変わるよ。3回当てればクリア！",
+        kind: "seine" },
+      { id: "paris-eiffel", area: 1, icon: "🗼", name: "エッフェル塔の光のショー", color: 0xffd875, x: -26, z: -20,
+        label: "🗼 エッフェル塔の光のショー（金の光で打て！）",
+        desc: "エッフェル塔の光が金・白・青・赤と変わるよ。金の光のときに「打つ！」ボタンを押そう。3回出題するよ。",
+        kind: "eiffel" },
+      { id: "rome-colosseum", area: 2, icon: "🏛️", name: "コロッセオ闘技ゴルフ", color: 0xff4d5a, x: -26, z: -34,
+        label: "🏛️ コロッセオ闘技ゴルフ（観衆の前で1勝負！）",
+        desc: "コロッセオの闘技場に現れた闘技者と波動ショットで勝負だ！ 闘技者を倒せば勝利。観衆が見守っているよ。",
+        kind: "colosseum" },
+      { id: "rome-trevi", area: 2, icon: "⛲", name: "トレビの泉のコイントス", color: 0x7ee8fa, x: 8, z: -26,
+        label: "⛲ トレビの泉のコイントス（泉へ投げてお題を引く）",
+        desc: "トレビの泉へコインを投げると「お題」が出るよ。お題は3種類。90秒以内に達成すれば報酬がもらえるよ。",
+        kind: "trevi" },
+      { id: "america-rooftop", area: 3, icon: "🏙️", name: "摩天楼屋上ゴルフ", color: 0xffd875, x: -24, z: -10,
+        label: "🏙️ 摩天楼屋上ゴルフ（強風の中、屋上の的を狙え！）",
+        desc: "屋上の的を波動ショットで狙おう。強風が弾を横に流すので、風向きを読んで狙いをずらすのがコツ。2回当てればクリア！",
+        kind: "rooftop" },
+      { id: "america-duelputt", area: 3, icon: "🤠", name: "真昼の決闘パット", color: 0x2ed573, x: 30, z: 14,
+        label: "🤠 真昼の決闘パット（一打のニアピンで決着！）",
+        desc: "真昼の決闘はパット一打で決着。1球だけのパットで、ピンに一番寄せた者が勝ち。ピンから2m以内なら勝利だよ。",
+        kind: "duelputt" },
+      { id: "edo-ninja", area: 4, icon: "🥷", name: "忍者の隠れ里", color: 0x9b30ff, x: -18, z: 26,
+        label: "🥷 忍者の隠れ里（隠しホールと仕掛けを探せ！）",
+        desc: "エリアに隠れた3つの隠し場所を探そう。近づくと光って見つかるよ。1か所には仕掛け（忍びの影）がいて、倒さないと見つけたことにならないよ。",
+        kind: "ninja" },
+      { id: "edo-moonlit", area: 4, icon: "🌕", name: "月夜の天守決戦", color: 0xb589ff, x: 6, z: -60,
+        label: "🌕 月夜の天守決戦（決戦前夜、天守で一騎打ち！）",
+        desc: "月夜の天守の前で、忍びの頭領と一騎打ち。波動ショットで頭領を倒せば勝利だよ。",
+        kind: "moonlit" }
+    ];
+
+    /* 対決4種（全エリアの「対決広場」で遊べる） */
+    var DUELS65 = [
+      { id: "duel-dragon", icon: "💪", name: "ドラコン対決", color: 0xff9f43,
+        desc: "白虎ウェッジのロブで飛距離勝負。チャージの長さで飛距離が変わるよ。リングは20m／26m／32m。3回挑戦できるよ。チャージ2秒超は「力みすぎ」で飛ばなくなるから注意！",
+        kind: "dragon" },
+      { id: "duel-nearpin", icon: "🎯", name: "ニアピン対決", color: 0x5ce1e6,
+        desc: "29m先のピンにロブで寄せる勝負。3回挑戦できるよ。ピンから4m以内でクリア、1.5m以内は大成功！",
+        kind: "nearpin" },
+      { id: "duel-approach", icon: "🌿", name: "アプローチ対決", color: 0x2ed573,
+        desc: "22.5m先のピンに、バンカー越えのロブで寄せる勝負。3回挑戦できるよ。ピンから2m以内でクリア！",
+        kind: "approach" },
+      { id: "duel-putter", icon: "⛳", name: "パター対決", color: 0xffd875,
+        desc: "パワーを調節して3球パットし、ピンに一番寄せた者が勝ち。ピンから2m以内でクリア、1m以内は大成功！",
+        kind: "putter" }
+    ];
+
     var LANDMARKS = [];
     var subTrialTargetMesh = null;
     var _subTrialBaseY = null; /* v4.29 P-6: 試練ターゲットの地面高さ（terrainY(26,-18)。固定座標のため初回に1回だけ計算して使い回す） */
@@ -1979,7 +2086,1060 @@ if(isFinite(px) && isFinite(pz) && Math.abs(px) <= 600 && Math.abs(pz) <= 600){ 
           scene.add(bst);
         }
       });
+      /* v4.65: イベントのビーコンと小物（エッフェル塔・トレビの泉・屋上・対決リング） */
+      buildEventPropsAndBeacons(addBeaconSpot);
     })();
+
+    /* =========================================================================
+       v4.65: オープンワールド・イベント（10種＋対決4種＋4大メジャークイズ）
+       追加だけの節。既存の関数・数値・セーブキーには触れない。進行記録は
+       新キー goat_events_v1 に保存する（既存9キーは不変）。
+       ========================================================================= */
+
+    /* ---- 報酬（既存の goat:worldUpdate 経由で親へ送り、セーブへ反映） ---- */
+    function grantEventReward65(title, tp, gold, balls) {
+      var tp2 = tp || 0, gold2 = gold || 0, balls2 = balls || 0;
+      STATE.tp = (STATE.tp || 0) + tp2;
+      STATE.gold = (STATE.gold || 0) + gold2;
+      if (balls2 && STATE.mode !== "goat") STATE.balls = (STATE.balls || 0) + balls2;
+      postToParent({ type: "goat:worldUpdate", addTp: tp2, addGold: gold2, addBalls: balls2 });
+      updateHudNumbers();
+      showBanner("🎉 " + title, "＋" + tp2 + "TP / ＋¥" + gold2.toLocaleString() + (balls2 ? " / 球＋" + balls2 : ""));
+    }
+    function eventRewardFor65(id, first) {
+      if (id.indexOf("duel-") === 0) return first ? { tp: 200, gold: 3000, balls: 0 } : { tp: 80, gold: 1000, balls: 0 };
+      return first ? { tp: 300, gold: 5000, balls: 4 } : { tp: 100, gold: 1500, balls: 0 };
+    }
+    function completeEvent65(id, title) {
+      var first = eventClears65(id) === 0;
+      markEventClear65(id);
+      var rw = eventRewardFor65(id, first);
+      grantEventReward65(title + (first ? " 制覇！" : " 再制覇！"), rw.tp, rw.gold, rw.balls);
+    }
+
+    /* ---- 夜モード（uNight を 0→1 へなめらかに変える。animate で補間する） ---- */
+    var nightTarget65 = 0, nightCur65 = 0;
+    function setNightMode65(on) { nightTarget65 = on ? 1 : 0; }
+
+    /* ---- イベントパネル（world.html の #eventPanel） ---- */
+    var _evPanel = null, _evTitle = null, _evDesc = null, _evStatus = null, _evControls = null, _evReward = null;
+    function evEls65() {
+      if (!_evPanel) {
+        _evPanel = document.getElementById("eventPanel");
+        _evTitle = document.getElementById("evTitle");
+        _evDesc = document.getElementById("evDesc");
+        _evStatus = document.getElementById("evStatus");
+        _evControls = document.getElementById("evControls");
+        _evReward = document.getElementById("evReward");
+        var cb = document.getElementById("evCloseBtn");
+        /* v4.65 修正: パネル型イベント（桜・エッフェル・パット・クイズ）はパネルを開いた
+           まま閉じると STATE.paused が true のまま固まるため、きちんと abort して片付ける。
+           コイントスのお題は閉じても続行する（「お題に挑む！」と同じ扱い）。
+           一覧・紹介・対決広場はイベント進行中ではないので、ただ閉じる。 */
+        if (cb) cb.onclick = function () {
+          if (EV.active && (EV.active.kind === "sakura" || EV.active.kind === "eiffel" || EV.active.kind === "putt" || EV.active.kind === "quiz")) abortEvent65();
+          else closeEventPanel65();
+        };
+      }
+      return !!_evPanel;
+    }
+    function openEventPanel65(title, descHtml, statusHtml) {
+      if (!evEls65()) return;
+      STATE.paused = true;
+      _evTitle.textContent = title;
+      _evDesc.innerHTML = descHtml;
+      _evStatus.innerHTML = statusHtml || "";
+      _evControls.innerHTML = "";
+      _evReward.innerHTML = "";
+      _evPanel.style.display = "block";
+    }
+    function closeEventPanel65() {
+      if (_evPanel) _evPanel.style.display = "none";
+      /* 進行中のアクション型イベントではワールドは動かし続ける */
+      if (EV.active && (EV.active.kind === "shoot" || EV.active.kind === "mob" || EV.active.kind === "hidden" || EV.active.kind === "coinquest")) {
+        STATE.paused = false;
+      } else if (!EV.active) {
+        STATE.paused = false;
+      }
+    }
+    function evBtn65(label, sub, fn, ghost) {
+      var b = document.createElement("button");
+      b.className = "evBtn" + (ghost ? " ghost" : "");
+      b.innerHTML = label + (sub ? "<span class='sub'>" + sub + "</span>" : "");
+      b.onclick = fn;
+      _evControls.appendChild(b);
+      return b;
+    }
+    function evSetStatus65(html) { if (_evStatus) _evStatus.innerHTML = html; }
+    function evSetReward65(html) { if (_evReward) _evReward.innerHTML = html; }
+    function evClearInfo65() {
+      return "初回クリア：TP＋300／賞金＋¥5,000／球＋4（2回目以降は TP＋100／賞金＋¥1,500）";
+    }
+
+    /* ---- イベント用の敵（通常の残影 MOBS とは別枠。浄化カウント・親への浄化報告に混ざらない） ---- */
+    function spawnEventMob65(cfg) {
+      var mesh = buildGolferMesh({ shirt: cfg.shirt, pants: cfg.pants, hat: 0x1b1e28, acc: "none", scale: cfg.scale || 1.1 });
+      var hpBg = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.18), new THREE.MeshBasicMaterial({ color: 0x111320, side: THREE.DoubleSide }));
+      hpBg.position.y = 2.9;
+      var hpFg = new THREE.Mesh(new THREE.PlaneGeometry(1.54, 0.12), new THREE.MeshBasicMaterial({ color: 0xff4d5a, side: THREE.DoubleSide }));
+      hpFg.position.set(0, 2.9, 0.01);
+      mesh.add(hpBg, hpFg);
+      var m = {
+        id: "ev-" + cfg.name, name: cfg.name, x: cfg.x, z: cfg.z,
+        hp: cfg.hp, maxHp: cfg.hp, speed: cfg.speed || 3.5,
+        mesh: mesh, hpBg: hpBg, hpFg: hpFg, stunTimer: 0, hurtCd: 0,
+        onDefeat: cfg.onDefeat, defeated: false
+      };
+      mesh.position.set(m.x, terrainY(m.x, m.z), m.z);
+      scene.add(mesh);
+      EV.eventMobs.push(m);
+      return m;
+    }
+    function damageEventMob65(m, dmg) {
+      if (m.defeated) return;
+      m.hp -= dmg;
+      playSfx("hit");
+      var ratio = Math.max(0, m.hp / m.maxHp);
+      m.hpFg.scale.x = Math.max(0.01, ratio);
+      if (m.hp <= 0) {
+        m.defeated = true;
+        m.hpBg.visible = false;
+        m.hpFg.visible = false;
+        playSfx("purify");
+        spawnPillarFX(m.x, m.z, 0xffd875, 2.4, 16, 0.95);
+        if (m.onDefeat) m.onDefeat(m);
+      }
+    }
+    function removeEventMob65(m) {
+      var i = EV.eventMobs.indexOf(m);
+      if (i >= 0) EV.eventMobs.splice(i, 1);
+      scene.remove(m.mesh);
+      _disposeFxObj(m.mesh);
+    }
+    function updateEventMobs65(dt, elapsed) {
+      for (var i = 0; i < EV.eventMobs.length; i++) {
+        var m = EV.eventMobs[i];
+        if (m.defeated) {
+          m.mesh.userData.armPivot.rotation.x = Math.sin(elapsed * 2.2 + i) * 0.45;
+          continue;
+        }
+        var dx = player.x - m.x, dz = player.z - m.z;
+        var dist = Math.hypot(dx, dz);
+        m.hpBg.lookAt(camera.position);
+        m.hpFg.lookAt(camera.position);
+        if (m.stunTimer > 0) { m.stunTimer = Math.max(0, m.stunTimer - dt); m.mesh.rotation.y += dt * 7; continue; }
+        if (dist < 26) {
+          var nx = m.x + (dx / (dist || 1)) * m.speed * dt;
+          var nz = m.z + (dz / (dist || 1)) * m.speed * dt;
+          if (!isInPond(nx, nz)) { m.x = nx; m.z = nz; }
+          m.rotY = Math.atan2(dx, dz);
+          m.mesh.rotation.y = m.rotY;
+          m.mesh.userData.armPivot.rotation.x = Math.sin(elapsed * 9 + i) * 0.65;
+          if (dist < 1.35 && m.hurtCd <= 0) {
+            m.hurtCd = 1.25;
+            if (STATE.mode !== "goat") {
+              playSfx("hurt");
+              STATE.power = Math.max(10, STATE.power - 6);
+              postToParent({ type: "goat:worldUpdate", power: STATE.power });
+              updateHudNumbers();
+              showToast("💥 " + m.name + "の攻撃！ パワー－6%");
+            }
+          }
+        }
+        if (m.hurtCd > 0) m.hurtCd -= dt;
+        m.mesh.position.set(m.x, terrainY(m.x, m.z), m.z);
+      }
+    }
+
+    /* ---- 射撃ターゲット（波動ショットの命中判定を共用） ---- */
+    function addShootTarget65(cfg) {
+      var mesh = new THREE.Mesh(new THREE.OctahedronGeometry(cfg.size || 0.9, 0),
+        new THREE.MeshStandardMaterial({ color: cfg.color, emissive: cfg.color, emissiveIntensity: 0.7, roughness: 0.2, metalness: 0.5 }));
+      mesh.position.set(cfg.x, cfg.y, cfg.z);
+      scene.add(mesh);
+      var t = { mesh: mesh, x: cfg.x, z: cfg.z, y: cfg.y, r: cfg.r || 2.6, r3d: !!cfg.r3d, hit: false, onHit: cfg.onHit, baseY: cfg.y, bob: cfg.bob || 0 };
+      EV.targets.push(t);
+      return t;
+    }
+    function checkEventTargets65(x, y, z, r) {
+      var hitAny = false;
+      for (var i = 0; i < EV.targets.length; i++) {
+        var t = EV.targets[i];
+        if (t.hit || !t.mesh.visible) continue;
+        var dx = t.x - x, dz = t.z - z, dy = t.mesh.position.y - y;
+        var d2 = dx * dx + dz * dz + (t.r3d ? dy * dy : 0);
+        var rr = t.r + r;
+        if (d2 < rr * rr) {
+          t.hit = true;
+          t.mesh.visible = false;
+          spawnPillarFX(t.x, t.z, 0xffd875, 2.0, 10, 0.7);
+          playSfx("purify");
+          hitAny = true;
+          if (t.onHit) t.onHit(t);
+        }
+      }
+      return hitAny;
+    }
+    function clearShootTargets65() {
+      EV.targets.forEach(function (t) { scene.remove(t.mesh); _disposeFxObj(t.mesh); });
+      EV.targets = [];
+    }
+
+    /* ---- 小物とビーコン（buildFacilities の末尾から呼ぶ。addBeaconSpot はその IIFE 内の関数のため引数で受ける） ---- */
+    function buildEventPropsAndBeacons(addBeaconSpot) {
+      /* パリ：エッフェル塔（格子塔＋12個の光） */
+      if (AREA_IDX === 1) {
+        var tw = new THREE.Group();
+        var ironMat = new THREE.MeshStandardMaterial({ color: 0x3a3f4a, roughness: 0.55, metalness: 0.75 });
+        for (var li = 0; li < 4; li++) {
+          var ang = li * Math.PI / 2 + Math.PI / 4;
+          var leg = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.55, 13, 8), ironMat);
+          leg.position.set(Math.cos(ang) * 2.6, 6.5, Math.sin(ang) * 2.6);
+          leg.rotation.z = Math.cos(ang) * 0.22;
+          leg.rotation.x = -Math.sin(ang) * 0.22;
+          tw.add(leg);
+        }
+        var plat1 = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.7, 6.4), ironMat);
+        plat1.position.y = 7.2; tw.add(plat1);
+        var plat2 = new THREE.Mesh(new THREE.BoxGeometry(4.0, 0.6, 4.0), ironMat);
+        plat2.position.y = 11.0; tw.add(plat2);
+        var spire = new THREE.Mesh(new THREE.ConeGeometry(0.8, 4.2, 8), ironMat);
+        spire.position.y = 13.4; tw.add(spire);
+        var beam1 = new THREE.Mesh(new THREE.BoxGeometry(5.4, 0.5, 0.5), ironMat);
+        beam1.position.y = 4.2; tw.add(beam1);
+        var beam2 = beam1.clone(); beam2.rotation.y = Math.PI / 2; tw.add(beam2);
+        EV.eiffelLights = [];
+        for (var ei = 0; ei < 12; ei++) {
+          var lm2 = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 8),
+            new THREE.MeshBasicMaterial({ color: 0xffd875 }));
+          var ea = ei / 12 * Math.PI * 2;
+          var er = (ei < 6) ? 3.4 : 2.2;
+          var ey = (ei < 6) ? 7.6 : 11.4;
+          lm2.position.set(Math.cos(ea) * er, ey, Math.sin(ea) * er);
+          tw.add(lm2);
+          EV.eiffelLights.push(lm2);
+        }
+        tw.position.set(-26, terrainY(-26, -20), -20);
+        scene.add(tw);
+      }
+      /* ローマ：トレビの泉（水盤＋水面） */
+      if (AREA_IDX === 2) {
+        var fb = new THREE.Group();
+        var basin = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.6, 0.9, 24),
+          new THREE.MeshStandardMaterial({ color: 0xd8d3c8, roughness: 0.5 }));
+        basin.position.y = 0.45; fb.add(basin);
+        var water = new THREE.Mesh(new THREE.CircleGeometry(3.8, 24),
+          new THREE.MeshBasicMaterial({ color: 0x35c4d8, transparent: true, opacity: 0.75, depthWrite: false }));
+        water.rotation.x = -Math.PI / 2; water.position.y = 0.85; fb.add(water);
+        var rock = new THREE.Mesh(new THREE.ConeGeometry(1.1, 2.6, 8),
+          new THREE.MeshStandardMaterial({ color: 0xbfb8a8, roughness: 0.7 }));
+        rock.position.set(0, 1.9, -1.2); fb.add(rock);
+        fb.position.set(8, terrainY(8, -30), -30);
+        scene.add(fb);
+      }
+      /* アメリカ：摩天楼の屋上2棟（的を載せる） */
+      if (AREA_IDX === 3) {
+        var bmat = new THREE.MeshStandardMaterial({ color: 0x2c3550, roughness: 0.6, metalness: 0.3 });
+        var roofMat = new THREE.MeshStandardMaterial({ color: 0x4a5468, roughness: 0.8 });
+        var bA = new THREE.Mesh(new THREE.BoxGeometry(10, 5, 10), bmat);
+        bA.position.set(-24, terrainY(-24, -24) + 2.5, -24); scene.add(bA);
+        var rA = new THREE.Mesh(new THREE.BoxGeometry(10.4, 0.4, 10.4), roofMat);
+        rA.position.set(-24, terrainY(-24, -24) + 5.2, -24); scene.add(rA);
+        var bB = new THREE.Mesh(new THREE.BoxGeometry(8, 5, 8), bmat);
+        bB.position.set(-6, terrainY(-6, -24) + 2.5, -24); scene.add(bB);
+        var rB = new THREE.Mesh(new THREE.BoxGeometry(8.4, 0.4, 8.4), roofMat);
+        rB.position.set(-6, terrainY(-6, -24) + 5.2, -24); scene.add(rB);
+        /* 窓の灯り（発光する細い帯） */
+        for (var wi = 0; wi < 3; wi++) {
+          var strip = new THREE.Mesh(new THREE.BoxGeometry(10.2, 0.35, 0.2),
+            new THREE.MeshBasicMaterial({ color: 0xffd875 }));
+          strip.position.set(-24, terrainY(-24, -24) + 1.4 + wi * 1.5, -24 - 5.05);
+          scene.add(strip);
+        }
+      }
+      /* 対決リングとピン（全エリア・対決広場の東側） */
+      if (AREA_IDX <= 4) {
+        var ringCols = [0xffd875, 0x5ce1e6, 0xff4d5a];
+        var ringDs = [20, 26, 32];
+        for (var ri = 0; ri < 3; ri++) {
+          var rg = new THREE.Mesh(new THREE.RingGeometry(2.1, 2.6, 28),
+            new THREE.MeshBasicMaterial({ color: ringCols[ri], side: THREE.DoubleSide, transparent: true, opacity: 0.85, depthWrite: false }));
+          rg.rotation.x = -Math.PI / 2;
+          rg.position.set(ringDs[ri], terrainY(ringDs[ri], -30) + 0.12, -30);
+          scene.add(rg);
+        }
+        var pinM = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.6, 6),
+          new THREE.MeshBasicMaterial({ color: 0xffffff }));
+        pinM.position.set(29, terrainY(29, -30) + 1.3, -30); scene.add(pinM);
+        var flag = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.6),
+          new THREE.MeshBasicMaterial({ color: 0xff4d5a, side: THREE.DoubleSide }));
+        flag.position.set(29.45, terrainY(29, -30) + 2.3, -30); scene.add(flag);
+      }
+      /* ステージイベントのビーコン（このエリアのものだけ） */
+      EVENTS65.forEach(function (ev) {
+        if (ev.area !== AREA_IDX) return;
+        addBeaconSpot(ev.x, ev.z, ev.color, ev.label, 4.2, { type: "event", eventId: ev.id });
+      });
+      /* 対決広場とクイズのビーコン（エリア0〜4共通） */
+      if (AREA_IDX <= 4) {
+        addBeaconSpot(0, -30, 0xffd875, "🏆 対決広場（ドラコン／ニアピン／アプローチ／パター）", 4.2, { type: "duels" });
+        addBeaconSpot(-6, 24, 0x44e587, "❓ 4大メジャークイズ（正解でTP・賞金！）", 4.2, { type: "quiz" });
+      }
+    }
+
+    /* ---- イベント実行ロジック ---- */
+    function eventById65(id) {
+      for (var i = 0; i < EVENTS65.length; i++) if (EVENTS65[i].id === id) return EVENTS65[i];
+      return null;
+    }
+    function abortEvent65() {
+      clearShootTargets65();
+      if (EV.putt) endPutt65(true);
+      if (EV.petals) { scene.remove(EV.petals); EV.petals.geometry.dispose(); EV.petals.material.dispose(); EV.petals = null; }
+      EV.eventMobs.slice().forEach(function (m) { removeEventMob65(m); });
+      EV.hidden.forEach(function (h) { if (h.mesh) { scene.remove(h.mesh); _disposeFxObj(h.mesh); } });
+      EV.hidden = [];
+      setNightMode65(false);
+      EV.wind = null;
+      if (EV.coinAnim) { scene.remove(EV.coinAnim.mesh); _disposeFxObj(EV.coinAnim.mesh); }
+      EV.active = null; EV.duel = null; EV.coinQuest = null; EV.coinAnim = null;
+      closeEventPanel65();
+    }
+    function failEvent65(title, msg) {
+      abortEvent65();
+      showBanner("💧 " + title + " 失敗…", msg);
+    }
+
+    /* 提灯ナイトゴルフ：夜にして5つの提灯を90秒で撃ち抜く */
+    function startLantern65(ev) {
+      abortEvent65();
+      EV.active = { id: ev.id, kind: "shoot", hits: 0, timeLeft: 90 };
+      setNightMode65(true);
+      var offs = [[0, 0, 3.2], [6, 4, 4.0], [-6, 5, 2.6], [4, -6, 3.6], [-5, -5, 2.8]];
+      for (var i = 0; i < offs.length; i++) {
+        var ox = ev.x + offs[i][0], oz = ev.z + offs[i][1];
+        addShootTarget65({
+          x: ox, z: oz, y: terrainY(ox, oz) + offs[i][2], r: 2.6, color: 0xff9f43, size: 0.85,
+          onHit: (function (n) {
+            return function () {
+              EV.active.hits++;
+              evSetStatus65("🏮 提灯 " + EV.active.hits + " / 5　残り " + Math.ceil(EV.active.timeLeft) + "秒");
+              showToast("🏮 提灯を撃ち抜いた！（" + EV.active.hits + " / 5）");
+              if (EV.active.hits >= 5) {
+                var a = EV.active; EV.active = null;
+                setNightMode65(false);
+                clearShootTargets65();
+                completeEvent65(a.id, "提灯ナイトゴルフ");
+              }
+            };
+          })(i)
+        });
+      }
+      closeEventPanel65();
+      STATE.paused = false;
+      showBanner("🏮 提灯ナイトゴルフ 開始！", "5つの提灯の灯りを波動ショットで撃ち抜け！ 残り90秒");
+      evSetStatus65("🏮 提灯 0 / 5　残り 90秒");
+    }
+
+    /* 桜吹雪チャレンジ：花びらの流れる方向を当てる（3回中2回） */
+    var SAKURA_DIRS65 = [
+      { name: "北", arrow: "⬆️", dx: 0, dz: -1 },
+      { name: "東", arrow: "➡️", dx: 1, dz: 0 },
+      { name: "南", arrow: "⬇️", dx: 0, dz: 1 },
+      { name: "西", arrow: "⬅️", dx: -1, dz: 0 }
+    ];
+    function startSakura65(ev) {
+      abortEvent65();
+      EV.active = { id: ev.id, kind: "sakura" };
+      EV.petalRound = 0; EV.petalScore = 0;
+      createPetals65();
+      nextSakuraRound65();
+    }
+    function createPetals65() {
+      if (EV.petals) { scene.remove(EV.petals); EV.petals.geometry.dispose(); EV.petals.material.dispose(); }
+      var n = 130;
+      var pos = new Float32Array(n * 3);
+      for (var i = 0; i < n; i++) {
+        pos[i * 3] = player.x + (Math.random() - 0.5) * 34;
+        pos[i * 3 + 1] = terrainY(player.x, player.z) + 1 + Math.random() * 9;
+        pos[i * 3 + 2] = player.z + (Math.random() - 0.5) * 34;
+      }
+      var g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+      var m = new THREE.PointsMaterial({ color: 0xffb7d5, size: 0.55, transparent: true, opacity: 0.95, depthWrite: false });
+      EV.petals = new THREE.Points(g, m);
+      scene.add(EV.petals);
+    }
+    function nextSakuraRound65() {
+      if (EV.petalRound >= 3) {
+        var ok = EV.petalScore >= 2;
+        var sc = EV.petalScore;
+        var id = EV.active ? EV.active.id : "kyoto-sakura";
+        abortEvent65();
+        if (ok) completeEvent65(id, "桜吹雪チャレンジ");
+        else showBanner("💧 桜吹雪チャレンジ 失敗…", sc + " / 3回正解。花びらをよく見てもう一度！");
+        return;
+      }
+      EV.petalRound++;
+      EV.petalWind = Math.floor(Math.random() * 4);
+      var w = SAKURA_DIRS65[EV.petalWind];
+      openEventPanel65("🌸 桜吹雪チャレンジ",
+        "桜の花びらが風に流れているよ。花びらが流れる方向を当ててね。<br>第 " + EV.petalRound + " 回（全3回）・現在 " + EV.petalScore + " 回正解",
+        "🌸 花びらの流れをよく見て、方向を選んでね");
+      for (var i = 0; i < 4; i++) {
+        (function (idx) {
+          evBtn65(SAKURA_DIRS65[idx].arrow + " " + SAKURA_DIRS65[idx].name, "", function () {
+            if (idx === EV.petalWind) {
+              EV.petalScore++;
+              showToast("🌸 正解！ 花びらは「" + SAKURA_DIRS65[idx].name + "」へ流れていたよ");
+            } else {
+              showToast("💧 ざんねん… 花びらは「" + SAKURA_DIRS65[EV.petalWind].name + "」へ流れていたよ");
+            }
+            nextSakuraRound65();
+          });
+        })(i);
+      }
+    }
+
+    function seineBuoyHit65() {
+      EV.buoyHits++;
+      if (EV.buoyHits >= 3) {
+        var a = EV.active; EV.active = null;
+        clearShootTargets65(); EV.buoy = null;
+        completeEvent65(a.id, "セーヌ川の水上ゴルフ");
+      } else {
+        EV.buoyIdx++;
+        var sp2 = EV.buoySpots[EV.buoyIdx];
+        EV.buoy = addShootTarget65({
+          x: sp2[0], z: sp2[1], y: terrainY(sp2[0], sp2[1]) + 1.1, r: 3.0, color: 0x5ce1e6, size: 1.0, bob: 0.35,
+          onHit: seineBuoyHit65
+        });
+        showToast("🌊 ブイに当たった！（" + EV.buoyHits + " / 3）次のブイが現れたよ");
+      }
+    }
+    /* セーヌ川の水上ゴルフ：浮きブイを3回当てる */
+    function startSeine65(ev) {
+      abortEvent65();
+      EV.active = { id: ev.id, kind: "shoot", hits: 0 };
+      EV.buoySpots = [[20, -14], [30, -22], [24, -10]];
+      EV.buoyIdx = 0; EV.buoyHits = 0;
+      var sp = EV.buoySpots[0];
+      EV.buoy = addShootTarget65({
+        x: sp[0], z: sp[1], y: terrainY(sp[0], sp[1]) + 1.1, r: 3.0, color: 0x5ce1e6, size: 1.0, bob: 0.35,
+        onHit: seineBuoyHit65
+      });
+      closeEventPanel65();
+      STATE.paused = false;
+      showBanner("🌊 セーヌ川の水上ゴルフ 開始！", "川に浮かぶブイを波動ショットで狙え！ 3回当てればクリア");
+    }
+
+    /* エッフェル塔の光のショー：金の光のときに「打つ！」 */
+    var EIFFEL_COLORS65 = [
+      { name: "金", hex: 0xffd875, css: "#ffd875" },
+      { name: "白", hex: 0xffffff, css: "#ffffff" },
+      { name: "青", hex: 0x5ce1e6, css: "#5ce1e6" },
+      { name: "赤", hex: 0xff4d5a, css: "#ff4d5a" }
+    ];
+    function startEiffel65(ev) {
+      abortEvent65();
+      EV.active = { id: ev.id, kind: "eiffel" };
+      EV.eiffelRound = 0; EV.eiffelScore = 0;
+      nextEiffelRound65();
+    }
+    function nextEiffelRound65() {
+      if (EV.eiffelRound >= 3) {
+        var ok = EV.eiffelScore >= 2;
+        var sc = EV.eiffelScore;
+        var id = EV.active ? EV.active.id : "paris-eiffel";
+        abortEvent65();
+        if (ok) completeEvent65(id, "エッフェル塔の光のショー");
+        else showBanner("💧 エッフェル塔の光のショー 失敗…", sc + " / 3回成功。金の光を待ってもう一度！");
+        return;
+      }
+      EV.eiffelRound++;
+      var ph = EIFFEL_COLORS65[EV.eiffelPhase];
+      openEventPanel65("🗼 エッフェル塔の光のショー",
+        "エッフェル塔の光が金・白・青・赤と変わるよ。<b>金の光</b>のときに「打つ！」ボタンを押してね。<br>第 " + EV.eiffelRound + " 回（全3回）・現在 " + EV.eiffelScore + " 回成功",
+        "🗼 今の光：<span style='color:" + ph.css + ";font-size:18px;'>● " + ph.name + "</span>");
+      evBtn65("🏌️ 打つ！", "金の光のときに押してね", function () {
+        if (EV.eiffelPhase === 0) {
+          EV.eiffelScore++;
+          showToast("🗼 金の光で打てた！（" + EV.eiffelScore + " 回成功）");
+        } else {
+          showToast("💧 今の光は「" + EIFFEL_COLORS65[EV.eiffelPhase].name + "」…金の光を待ってね");
+        }
+        nextEiffelRound65();
+      });
+    }
+
+    /* コロッセオ闘技ゴルフ：闘技者を倒す */
+    function startColosseum65(ev) {
+      abortEvent65();
+      EV.active = { id: ev.id, kind: "mob" };
+      spawnEventMob65({
+        name: "闘技者グラディウス", x: -30, z: -38, hp: 160, speed: 4.2,
+        shirt: 0xc0392b, pants: 0x2c2c34, scale: 1.16,
+        onDefeat: function () {
+          var a = EV.active; EV.active = null;
+          completeEvent65(a.id, "コロッセオ闘技ゴルフ");
+        }
+      });
+      closeEventPanel65();
+      STATE.paused = false;
+      showBanner("🏛️ コロッセオ闘技ゴルフ 開始！", "闘技者グラディウスを波動ショットで倒せ！");
+    }
+
+    /* トレビの泉のコイントス：お題を引いて90秒で達成 */
+    var COIN_QUESTS65 = [
+      { type: "purify", text: "残影を1体浄化せよ" },
+      { type: "shots", text: "波動ショットを5発撃て" },
+      { type: "goto", text: "光る場所へ30秒以内に行け" }
+    ];
+    function startTrevi65(ev) {
+      abortEvent65();
+      EV.active = { id: ev.id, kind: "coinquest" };
+      openEventPanel65("⛲ トレビの泉のコイントス",
+        "トレビの泉へコインを投げると「お題」が出るよ。お題を90秒以内に達成すれば、運勢に応じた報酬がもらえるよ。",
+        "⛲ コインを投げてお題を引こう");
+      evBtn65("🪙 コインを投げる", "泉へコインを投げるよ", function () {
+        /* コインが弧を描いて泉へ飛ぶ（0.8秒）。着水したらお題を出す */
+        var coinMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.08, 16),
+          new THREE.MeshStandardMaterial({ color: 0xffd875, metalness: 0.85, roughness: 0.25, emissive: 0x553800 }));
+        coinMesh.position.set(player.x, terrainY(player.x, player.z) + 1.5, player.z);
+        scene.add(coinMesh);
+        playSfx("coin");
+        EV.coinAnim = {
+          t: 0, mesh: coinMesh,
+          fx: player.x, fy: terrainY(player.x, player.z) + 1.5, fz: player.z,
+          tx: 8, ty: terrainY(8, -30) + 1.5, tz: -30,
+          onDone: function () { showTreviQuest65(); }
+        };
+        evSetStatus65("🪙 コインが弧を描いて飛んでいる…");
+        _evControls.innerHTML = "";
+        var tiers = [
+          { name: "大吉", tp: 400, gold: 6000, w: 25 },
+          { name: "中吉", tp: 200, gold: 3000, w: 35 },
+          { name: "小吉", tp: 100, gold: 1500, w: 40 }
+        ];
+        var roll = Math.random() * 100, acc = 0, tier = tiers[2];
+        for (var i = 0; i < tiers.length; i++) { acc += tiers[i].w; if (roll < acc) { tier = tiers[i]; break; } }
+        var q = COIN_QUESTS65[Math.floor(Math.random() * COIN_QUESTS65.length)];
+        showTreviQuest65._tier = tier;
+        showTreviQuest65._q = q;
+        return;
+      });
+    }
+    function showTreviQuest65() {
+      var tier = showTreviQuest65._tier, q = showTreviQuest65._q;
+      if (!tier || !q) return;
+        EV.coinQuest = {
+          type: q.type, text: q.text, tier: tier, tLeft: 90,
+          startPurified: countPurified(), startShots: EV.shotsFired,
+          tx: 0, tz: -20, marker: null
+        };
+        if (q.type === "goto") {
+          var mk = new THREE.Mesh(new THREE.RingGeometry(1.6, 2.0, 28),
+            new THREE.MeshBasicMaterial({ color: 0xffd875, side: THREE.DoubleSide, transparent: true, opacity: 0.9, depthWrite: false }));
+          mk.rotation.x = -Math.PI / 2;
+          mk.position.set(0, terrainY(0, -20) + 0.12, -20);
+          scene.add(mk);
+          EV.coinQuest.marker = mk;
+        }
+        openEventPanel65("⛲ トレビの泉のコイントス",
+          "🎊 運勢は <b>" + tier.name + "</b>！<br>【お題】" + q.text + "<br>達成すれば TP＋" + tier.tp + "／賞金＋¥" + tier.gold.toLocaleString() + "！",
+          "⏳ 残り 90秒");
+        evBtn65("お題に挑む！", "", function () { closeEventPanel65(); STATE.paused = false; showBanner("⛲ お題スタート！", q.text + "（残り90秒）"); });
+    }
+    function finishCoinQuest65(success) {
+      var q = EV.coinQuest;
+      if (!q) return;
+      if (q.marker) { scene.remove(q.marker); _disposeFxObj(q.marker); }
+      var a = EV.active;
+      EV.coinQuest = null;
+      if (success) {
+        var id = a ? a.id : "rome-trevi";
+        EV.active = null;
+        grantEventReward65("トレビの泉（" + q.tier.name + "）", q.tier.tp, q.tier.gold, 0);
+        markEventClear65(id);
+      } else {
+        EV.active = null;
+        showBanner("💧 お題は時間切れ…", "90秒以内に達成できなかったよ。もう一度コインを投げてね");
+      }
+    }
+
+    function rooftopTargetHit65() {
+      EV.active.hits++;
+      if (EV.active.hits >= 2) {
+        var a = EV.active; EV.active = null;
+        EV.wind = null;
+        clearShootTargets65();
+        completeEvent65(a.id, "摩天楼屋上ゴルフ");
+      } else {
+        var roofY2 = terrainY(-6, -24) + 5.2;
+        addShootTarget65({
+          x: -6, z: -24, y: roofY2 + 1.0, r: 2.6, r3d: true, color: 0xffd875, size: 0.9,
+          onHit: rooftopTargetHit65
+        });
+        var dirs = [[1, 0, "東"], [-1, 0, "西"], [0, 1, "南"], [0, -1, "北"]];
+        var d2 = dirs[Math.floor(Math.random() * dirs.length)];
+        EV.wind = { dirX: d2[0], dirZ: d2[1], speed: 5 + Math.random() * 3, name: d2[2] };
+        showToast("🏙️ 屋上の的に当たった！（1 / 2）次の屋上へ！ 風向きは「" + d2[2] + "」");
+      }
+    }
+    /* 摩天楼屋上ゴルフ：強風の中、屋上の的を2回当てる */
+    function startRooftop65(ev) {
+      abortEvent65();
+      EV.active = { id: ev.id, kind: "shoot", hits: 0 };
+      var dirs = [[1, 0, "東"], [-1, 0, "西"], [0, 1, "南"], [0, -1, "北"]];
+      var d = dirs[Math.floor(Math.random() * dirs.length)];
+      EV.wind = { dirX: d[0], dirZ: d[1], speed: 5 + Math.random() * 3, name: d[2] };
+      var roofY = terrainY(-24, -24) + 5.2;
+      addShootTarget65({
+        x: -24, z: -24, y: roofY + 1.0, r: 2.6, r3d: true, color: 0xffd875, size: 0.9,
+        onHit: rooftopTargetHit65
+      });
+      closeEventPanel65();
+      STATE.paused = false;
+      showBanner("🏙️ 摩天楼屋上ゴルフ 開始！", "強風（" + EV.wind.name + "の風）に流される弾を読み、屋上の的を狙え！ 2回当てればクリア");
+    }
+
+    /* パット・ミニゲーム（真昼の決闘パット／パター対決で共用） */
+    function startPutt65(cfg) {
+      abortEvent65();
+      EV.active = { id: cfg.eventId, kind: "putt" };
+      var dirX = Math.sin(player.rotY), dirZ = Math.cos(player.rotY);
+      var bx = player.x + dirX * 1.2, bz = player.z + dirZ * 1.2;
+      var hx = player.x + dirX * 12, hz = player.z + dirZ * 12;
+      var green = new THREE.Mesh(new THREE.CircleGeometry(3.2, 24),
+        new THREE.MeshStandardMaterial({ color: 0x2f9e44, roughness: 0.9 }));
+      green.rotation.x = -Math.PI / 2;
+      green.position.set(hx, terrainY(hx, hz) + 0.06, hz);
+      scene.add(green);
+      var hole = new THREE.Mesh(new THREE.RingGeometry(0.28, 0.45, 20),
+        new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, transparent: true, opacity: 0.9, depthWrite: false }));
+      hole.rotation.x = -Math.PI / 2;
+      hole.position.set(hx, terrainY(hx, hz) + 0.09, hz);
+      scene.add(hole);
+      var pin = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.4, 6),
+        new THREE.MeshBasicMaterial({ color: 0xffffff }));
+      pin.position.set(hx, terrainY(hx, hz) + 1.2, hz);
+      scene.add(pin);
+      var flag = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.55),
+        new THREE.MeshBasicMaterial({ color: 0xff4d5a, side: THREE.DoubleSide }));
+      flag.position.set(hx + 0.42, terrainY(hx, hz) + 2.1, hz);
+      scene.add(flag);
+      var ball = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10),
+        new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 }));
+      ball.position.set(bx, terrainY(bx, bz) + 0.22, bz);
+      scene.add(ball);
+      EV.putt = {
+        eventId: cfg.eventId, title: cfg.title, ballsLeft: cfg.balls,
+        clearDist: cfg.clearDist, perfectDist: cfg.perfectDist,
+        ball: ball, green: green, hole: hole, pin: pin, flag: flag,
+        bx: bx, bz: bz, hx: hx, hz: hz, dirX: dirX, dirZ: dirZ,
+        speed: 0, rolling: false, best: 999, tries: 0, power: 55
+      };
+      openEventPanel65("⛳ " + cfg.title,
+        "ピンまで12m。パワーを調節してパットしよう。ボールが止まった場所とピンの距離で勝負が決まるよ。<br>残り " + cfg.balls + " 球・クリアはピンから " + cfg.clearDist + "m以内（" + cfg.perfectDist + "m以内は大成功！）",
+        "⛳ パワーを選んで「パットする！」を押してね");
+      var wrap = document.createElement("div");
+      wrap.id = "evPuttWrap";
+      wrap.innerHTML = "<input type='range' id='evPuttPower' min='0' max='100' value='55' step='1' aria-label='パットのパワー'>" +
+        "<div id='evPuttVal'>パワー 55</div>";
+      _evControls.appendChild(wrap);
+      var slider = document.getElementById("evPuttPower");
+      var valEl = document.getElementById("evPuttVal");
+      slider.addEventListener("input", function () {
+        EV.putt.power = parseInt(slider.value, 10);
+        valEl.textContent = "パワー " + slider.value;
+      });
+      evBtn65("⛳ パットする！", "", function () {
+        if (!EV.putt || EV.putt.rolling) return;
+        EV.putt.speed = 2 + (EV.putt.power / 100) * 12;
+        EV.putt.rolling = true;
+        EV.putt.tries++;
+        playSfx("genbu");
+        evSetStatus65("⛳ ボールが転がっている…");
+      });
+    }
+    function endPutt65(silent) {
+      if (!EV.putt) return;
+      var p = EV.putt;
+      EV.putt = null;
+      [p.ball, p.green, p.hole, p.pin, p.flag].forEach(function (o) { scene.remove(o); _disposeFxObj(o); });
+      if (!silent) closeEventPanel65();
+    }
+    function finishPutt65() {
+      var p = EV.putt;
+      if (!p) return;
+      var d = Math.hypot(p.ball.position.x - p.hx, p.ball.position.z - p.hz);
+      if (d < p.best) p.best = d;
+      p.ballsLeft--;
+      if (d <= p.perfectDist) {
+        evSetStatus65("🎉 大成功！ ピンから " + d.toFixed(1) + "m！");
+      } else if (d <= p.clearDist) {
+        evSetStatus65("✨ 成功！ ピンから " + d.toFixed(1) + "m！");
+      } else {
+        evSetStatus65("💧 ピンから " + d.toFixed(1) + "m… 残り " + p.ballsLeft + " 球");
+      }
+      if (p.ballsLeft <= 0) {
+        var best = p.best, id = p.eventId, title = p.title;
+        var ok = best <= p.clearDist;
+        endPutt65(true);
+        EV.active = null;
+        closeEventPanel65();
+        STATE.paused = false;
+        if (ok) completeEvent65(id, title + "（ベスト " + best.toFixed(1) + "m）");
+        else showBanner("💧 " + title + " 失敗…", "ベストはピンから " + best.toFixed(1) + "m。もう一度挑戦してね");
+      } else {
+        p.ball.position.set(p.bx, terrainY(p.bx, p.bz) + 0.22, p.bz);
+        p.speed = 0;
+        p.rolling = false;
+        evSetStatus65((p.best < 999 ? "ベスト " + p.best.toFixed(1) + "m・" : "") + "残り " + p.ballsLeft + " 球。パワーを選んでね");
+      }
+    }
+
+    /* 忍者の隠れ里：3つの隠し場所を探す（1か所は仕掛け） */
+    function startNinja65(ev) {
+      abortEvent65();
+      EV.active = { id: ev.id, kind: "hidden", found: 0 };
+      var spots = [[-14, 30], [-24, 36], [-8, 38]];
+      var trapIdx = Math.floor(Math.random() * 3);
+      EV.hidden = spots.map(function (sp, i) {
+        var mesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.7, 0),
+          new THREE.MeshStandardMaterial({ color: 0x9b30ff, emissive: 0x9b30ff, emissiveIntensity: 0.5, transparent: true, opacity: 0.08, roughness: 0.3 }));
+        mesh.position.set(sp[0], terrainY(sp[0], sp[1]) + 1.6, sp[1]);
+        scene.add(mesh);
+        return { x: sp[0], z: sp[1], mesh: mesh, found: false, trapped: i === trapIdx, trapSpawned: false };
+      });
+      closeEventPanel65();
+      STATE.paused = false;
+      showBanner("🥷 忍者の隠れ里 開始！", "隠し場所を3つ見つけよう。うっすら光る場所が目印だよ");
+    }
+    function onHiddenFound65(h) {
+      h.found = true;
+      h.mesh.visible = false;
+      spawnPillarFX(h.x, h.z, 0x9b30ff, 2.0, 10, 0.7);
+      playSfx("purify");
+      EV.active.found++;
+      showToast("🥷 隠し場所を見つけた！（" + EV.active.found + " / 3）");
+      if (EV.active.found >= 3) {
+        var a = EV.active;
+        EV.hidden.forEach(function (hh) { if (hh.mesh) { scene.remove(hh.mesh); _disposeFxObj(hh.mesh); } });
+        EV.hidden = [];
+        EV.active = null;
+        completeEvent65(a.id, "忍者の隠れ里");
+      }
+    }
+
+    /* 月夜の天守決戦：夜にして忍びの頭領と一騎打ち */
+    function startMoonlit65(ev) {
+      abortEvent65();
+      EV.active = { id: ev.id, kind: "mob" };
+      setNightMode65(true);
+      spawnEventMob65({
+        name: "忍びの頭領", x: 6, z: -62, hp: 220, speed: 5.2,
+        shirt: 0x1a1a26, pants: 0x0d0d14, scale: 1.18,
+        onDefeat: function () {
+          var a = EV.active; EV.active = null;
+          setNightMode65(false);
+          completeEvent65(a.id, "月夜の天守決戦");
+        }
+      });
+      closeEventPanel65();
+      STATE.paused = false;
+      showBanner("🌕 月夜の天守決戦 開始！", "忍びの頭領を波動ショットで倒せ！");
+    }
+
+    /* 4大メジャークイズ：全20問（事実確認済みのものだけ採用） */
+    var QUIZ65 = [
+      { q: "マスターズの優勝者に贈られるものは？", c: ["グリーンジャケット", "金のトロフィー", "銀の杯", "クラレット・ジャグ"], a: 0, f: "マスターズの優勝者にはグリーンジャケットが贈られます。オーガスタ・ナショナルの伝統です。" },
+      { q: "マスターズが毎年開催されるコースは？", c: ["オーガスタ・ナショナル", "ペブルビーチ", "セント・アンドリュース", "ロイヤル・バークデール"], a: 0, f: "マスターズは毎年4月にオーガスタ・ナショナルで開催されます。" },
+      { q: "日本人初のマスターズ優勝者は？", c: ["松山英樹", "青木功", "中嶋常幸", "尾崎将司"], a: 0, f: "松山英樹が2021年のマスターズで日本人初優勝を果たしました。" },
+      { q: "タイガー・ウッズがマスターズで初優勝した年は？", c: ["1997年", "2001年", "2005年", "2019年"], a: 0, f: "1997年、21歳のウッズが12打差の圧勝で初優勝しました。" },
+      { q: "マスターズの12番ホールの池の名前は？", c: ["レイズ・クリーク", "アーメン池", "イーグル池", "マグノリア池"], a: 0, f: "12番グリーン手前のクリークは「レイズ・クリーク」といいます。" },
+      { q: "ジャック・ニクラスのメジャー通算勝利数は？", c: ["18勝", "15勝", "11勝", "9勝"], a: 0, f: "ニクラスはメジャー通算18勝。歴代1位の記録です。" },
+      { q: "タイガー・ウッズのメジャー通算勝利数は？", c: ["15勝", "18勝", "11勝", "9勝"], a: 0, f: "ウッズはメジャー通算15勝。ニクラスの18勝に次ぐ歴代2位です。" },
+      { q: "全英オープンの優勝トロフィーは？", c: ["クラレット・ジャグ", "ワナメイカー・トロフィー", "グリーンジャケット", "金の杯"], a: 0, f: "全英オープンの優勝者には銀のクラレット・ジャグが贈られます。" },
+      { q: "全英オープンが初めて開催された年は？", c: ["1860年", "1895年", "1900年", "1916年"], a: 0, f: "全英オープンは1860年に始まった、最も古いメジャー大会です。" },
+      { q: "全英オープンで最多優勝（6勝）の選手は？", c: ["ハリー・バードン", "トム・ワトソン", "ジャック・ニクラス", "タイガー・ウッズ"], a: 0, f: "ハリー・バードンは全英オープンで6勝。歴代最多です。" },
+      { q: "1977年の全英オープン「デュエル・イン・ザ・サン」で対決した2人は？", c: ["トム・ワトソンとジャック・ニクラス", "アーノルド・パーマーとゲーリー・プレーヤー", "タイガー・ウッズとフィル・ミケルソン", "セベ・バレステロスとグレッグ・ノーマン"], a: 0, f: "ターンベリーでの激闘。ワトソンがニクラスを1打差で破りました。" },
+      { q: "全米オープンが初めて開催された年は？", c: ["1895年", "1860年", "1900年", "1916年"], a: 0, f: "全米オープンは1895年に始まりました。" },
+      { q: "2000年の全米オープンで15打差で圧勝した選手は？", c: ["タイガー・ウッズ", "ジャック・ニクラス", "アーニー・エルス", "ローリー・マキロイ"], a: 0, f: "ペブルビーチでのウッズの15打差勝利は、メジャー史上最大の差です。" },
+      { q: "全米プロがストロークプレーになった年は？", c: ["1958年", "1920年", "1945年", "1970年"], a: 0, f: "全米プロは1958年までマッチプレーでした。1958年からストロークプレーになりました。" },
+      { q: "2024年の全米プロ優勝者は？", c: ["ザンダー・シャウフェレ", "ブルックス・ケプカ", "スコッティ・シェフラー", "ジョン・ラーム"], a: 0, f: "シャウフェレがバルハラで全米プロ初優勝を果たしました。" },
+      { q: "2023年の全米プロ優勝者は？", c: ["ブルックス・ケプカ", "ザンダー・シャウフェレ", "ジョン・ラーム", "ローリー・マキロイ"], a: 0, f: "ケプカがオークヒルで3度目の全米プロ優勝を果たしました。" },
+      { q: "2022年の全英オープン優勝者は？", c: ["キャメロン・スミス", "ローリー・マキロイ", "コリン・モリカワ", "ジョン・ラーム"], a: 0, f: "スミスがセント・アンドリュースで初メジャーを果たしました。" },
+      { q: "1930年にボビー・ジョーンズが達成した「グランドスラム」とは？", c: ["当時の4大大会全制覇", "4大メジャー全制覇", "1年で10勝", "全英・全米の同時優勝"], a: 0, f: "当時の4大大会（全米オープン・全英オープン・全米アマ・全英アマ）を1年で全て制覇しました。" },
+      { q: "パー3のホールで1打でカップインすることを何という？", c: ["ホールインワン", "イーグル", "アルバトロス", "コンドル"], a: 0, f: "1打でカップインすればホールインワンです。" },
+      { q: "「イーグル」とは？", c: ["パーより2打少なくホールアウトすること", "パーより1打少なくホールアウトすること", "パーより3打少なくホールアウトすること", "パーちょうどでホールアウトすること"], a: 0, f: "イーグルはパーより2打少ないことです。パーより1打少ないのはバーディです。" }
+    ];
+    function startQuiz65() {
+      abortEvent65();
+      EV.active = { id: "quiz", kind: "quiz" };
+      showQuizQuestion65();
+    }
+    function showQuizQuestion65() {
+      var remaining = [];
+      for (var i = 0; i < QUIZ65.length; i++) if (!EV65.quizAnswered[i]) remaining.push(i);
+      if (remaining.length === 0) {
+        openEventPanel65("❓ 4大メジャークイズ",
+          "全20問を制覇しました！ すごい！ ゴルフ博士だね。<br>（クイズは繰り返し遊べます）",
+          "❓ 全問制覇！");
+        evBtn65("もう一度最初から", "", function () { EV65.quizAnswered = {}; saveEventSave65(); showQuizQuestion65(); });
+        return;
+      }
+      var qi = remaining[Math.floor(Math.random() * remaining.length)];
+      var qq = QUIZ65[qi];
+      openEventPanel65("❓ 4大メジャークイズ",
+        "【第" + (QUIZ65.length - remaining.length + 1) + "問】" + qq.q + "<br><span style='color:#9fb4ff;font-size:13px;'>残り " + remaining.length + " 問</span>",
+        "❓ 正解すると TP＋40／賞金＋¥500（初回）");
+      for (var ci = 0; ci < 4; ci++) {
+        (function (idx) {
+          evBtn65((idx + 1) + ". " + qq.c[idx], "", function () {
+            var first = !EV65.quizAnswered[qi];
+            EV65.quizAnswered[qi] = true;
+            saveEventSave65();
+            if (idx === qq.a) {
+              grantEventReward65("クイズ正解！", first ? 40 : 10, first ? 500 : 0, 0);
+              openEventPanel65("❓ 正解！",
+                "🎉 正解！<br>" + qq.f,
+                "❓ TP＋" + (first ? 40 : 10) + "／賞金＋¥" + (first ? 500 : 0));
+            } else {
+              openEventPanel65("❓ ざんねん…",
+                "正解は「" + qq.c[qq.a] + "」でした。<br>" + qq.f,
+                "❓ 次の問題でリベンジ！");
+            }
+            evBtn65("次の問題へ", "", function () { showQuizQuestion65(); });
+          }, true);
+        })(ci);
+      }
+    }
+
+    /* 対決：ロブの着弾で勝負（ドラコン／ニアピン／アプローチ） */
+    function startDuel65(kind) {
+      var d = null;
+      for (var i = 0; i < DUELS65.length; i++) if (DUELS65[i].kind === kind) d = DUELS65[i];
+      if (!d) return;
+      if (kind === "putter") {
+        startPutt65({ eventId: "duel-putter", title: "パター対決", balls: 3, clearDist: 2, perfectDist: 1 });
+        return;
+      }
+      abortEvent65();
+      selectClub(2); /* 白虎ウェッジのロブで勝負 */
+      EV.duel = { kind: kind, attempts: 0, best: null, bestErr: 999 };
+      EV.active = { id: d.id, kind: "duel" };
+      player.rotY = Math.PI / 2; /* 東（リング・ピン方向）を向く */
+      closeEventPanel65();
+      STATE.paused = false;
+      var hint = kind === "dragon" ? "白虎ロブを撃って、リングの位置で飛距離を競おう！ 32mのリングに届けばクリア（3回挑戦）" :
+        kind === "nearpin" ? "29m先のピンにロブで寄せよう！ ピンから4m以内でクリア（3回挑戦）" :
+        "22.5m先のピンに、バンカー越えのロブで寄せよう！ ピンから2m以内でクリア（3回挑戦）";
+      showBanner("🏆 " + d.name + " 開始！", hint);
+      showToast("🏌️ 白虎ウェッジに切り替えたよ。チャージして離すとロブが飛ぶよ");
+    }
+    function onDuelShotLand65(x, z) {
+      var d = EV.duel;
+      if (!d || !EV.active) return;
+      d.attempts++;
+      var dist = Math.hypot(x - 0, z - (-30)); /* 対決広場のティー (0,-30) からの距離 */
+      var msg = "";
+      if (d.kind === "dragon") {
+        d.best = (d.best === null) ? dist : Math.max(d.best, dist);
+        msg = "💪 " + d.attempts + "回目：飛距離 " + dist.toFixed(1) + "m（ベスト " + d.best.toFixed(1) + "m）";
+      } else {
+        var target = d.kind === "nearpin" ? 29 : 22.5;
+        var err = Math.abs(dist - target);
+        if (err < d.bestErr) { d.bestErr = err; d.best = dist; }
+        msg = "🎯 " + d.attempts + "回目：ピンまで " + err.toFixed(1) + "m（ベスト " + d.bestErr.toFixed(1) + "m）";
+      }
+      showToast(msg + "　残り " + (3 - d.attempts) + " 回");
+      if (d.attempts >= 3) {
+        var ok = false, res = "";
+        if (d.kind === "dragon") { ok = d.best >= 32; res = "ベスト " + d.best.toFixed(1) + "m"; }
+        else if (d.kind === "nearpin") { ok = d.bestErr <= 4; res = "ベスト " + d.bestErr.toFixed(1) + "m"; }
+        else { ok = d.bestErr <= 2; res = "ベスト " + d.bestErr.toFixed(1) + "m"; }
+        var a = EV.active;
+        EV.duel = null; EV.active = null;
+        if (ok) completeEvent65(a.id, a.id === "duel-dragon" ? "ドラコン対決" : (a.id === "duel-nearpin" ? "ニアピン対決" : "アプローチ対決"));
+        else showBanner("💧 対決 失敗…", res + "。もう一度挑戦してね");
+      }
+    }
+
+    /* イベント紹介パネル（ビーコンから開く） */
+    function openEventIntro65(ev) {
+      var clears = eventClears65(ev.id);
+      openEventPanel65(ev.icon + " " + ev.name,
+        ev.desc + "<br><br>" + evClearInfo65() + "<br>これまでの制覇：<b>" + clears + "回</b>",
+        ev.icon + " " + ev.name);
+      evBtn65("🎮 挑戦する！", "", function () { startEventById65(ev.id); });
+    }
+    function startEventById65(id) {
+      var ev = eventById65(id);
+      if (!ev) return;
+      if (ev.kind === "lantern") startLantern65(ev);
+      else if (ev.kind === "sakura") startSakura65(ev);
+      else if (ev.kind === "seine") startSeine65(ev);
+      else if (ev.kind === "eiffel") startEiffel65(ev);
+      else if (ev.kind === "colosseum") startColosseum65(ev);
+      else if (ev.kind === "trevi") startTrevi65(ev);
+      else if (ev.kind === "rooftop") startRooftop65(ev);
+      else if (ev.kind === "duelputt") startPutt65({ eventId: ev.id, title: ev.name, balls: 1, clearDist: 2, perfectDist: 1 });
+      else if (ev.kind === "ninja") startNinja65(ev);
+      else if (ev.kind === "moonlit") startMoonlit65(ev);
+    }
+    function openDuelPanel65() {
+      openEventPanel65("🏆 対決広場",
+        "ゴルフの対決4種で遊べるよ。どれか選んでね。対決のクリア報酬は初回 TP＋200／賞金＋¥3,000（2回目以降は TP＋80／賞金＋¥1,000）だよ。",
+        "🏆 対決を選んでね");
+      DUELS65.forEach(function (d) {
+        evBtn65(d.icon + " " + d.name, "制覇 " + eventClears65(d.id) + "回", function () { startDuel65(d.kind); });
+      });
+    }
+    function openEventList65() {
+      var areaEvs = [];
+      EVENTS65.forEach(function (e) { if (e.area === AREA_IDX) areaEvs.push(e); });
+      var areaName = ["京都", "パリ", "ローマ", "アメリカ", "江戸城", "天空の神域"][AREA_IDX] || "";
+      openEventPanel65("🎪 イベント一覧（" + areaName + "）",
+        "このエリアのイベントと、どこでも遊べる対決・クイズの一覧だよ。挑戦したいものを選んでね。",
+        "🎪 イベントを選んでね");
+      areaEvs.forEach(function (e) {
+        evBtn65(e.icon + " " + e.name, "制覇 " + eventClears65(e.id) + "回", function () { openEventIntro65(e); }, true);
+      });
+      evBtn65("🏆 対決広場", "ドラコン／ニアピン／アプローチ／パター", function () { openDuelPanel65(); }, true);
+      evBtn65("❓ 4大メジャークイズ", "正解でTP・賞金！", function () { startQuiz65(); }, true);
+    }
+
+    /* 毎フレームのイベント更新（animate から呼ぶ） */
+    function updateEvents65(dt, elapsed) {
+      /* 夜の補間 */
+      if (nightCur65 !== nightTarget65) {
+        nightCur65 += (nightTarget65 - nightCur65) * Math.min(1, dt * 2.2);
+        if (Math.abs(nightTarget65 - nightCur65) < 0.01) nightCur65 = nightTarget65;
+        if (skyUniforms && skyUniforms.uNight) skyUniforms.uNight.value = nightCur65;
+        /* v4.65 修正: 太陽光の夜係数は refreshPurificationAtmosphere（浄化時しか呼ばれない）に
+           書いてあったため、夜になっても太陽が昼の強さのままだった。補間のたびに呼び直して
+           太陽光を追従させる。半球光も同じタイミングで追従させる（1秒間隔の処理だけでは
+           遅れ、paused 中は止まるため）。 */
+        refreshPurificationAtmosphere();
+        hemiLight.intensity = 0.72 * Math.PI * (1 - 0.88 * nightCur65);
+      }
+      /* イベント用の敵のAI */
+      updateEventMobs65(dt, elapsed);
+      /* 射撃ターゲットの回転と上下のゆれ */
+      for (var ti = 0; ti < EV.targets.length; ti++) {
+        var t = EV.targets[ti];
+        if (!t.mesh.visible) continue;
+        t.mesh.rotation.y += dt * 2.0;
+        if (t.bob) t.mesh.position.y = t.baseY + Math.sin(elapsed * 3 + ti) * t.bob;
+      }
+      /* エッフェル塔の光の切り替え（1.1秒ごと） */
+      if (EV.eiffelLights.length > 0) {
+        EV.eiffelT += dt;
+        if (EV.eiffelT >= 1.1) {
+          EV.eiffelT = 0;
+          EV.eiffelPhase = (EV.eiffelPhase + 1) % EIFFEL_COLORS65.length;
+          var col = EIFFEL_COLORS65[EV.eiffelPhase].hex;
+          for (var ei = 0; ei < EV.eiffelLights.length; ei++) EV.eiffelLights[ei].material.color.setHex(col);
+          if (EV.active && EV.active.kind === "eiffel" && _evPanel && _evPanel.style.display === "block") {
+            var ph = EIFFEL_COLORS65[EV.eiffelPhase];
+            evSetStatus65("🗼 今の光：<span style='color:" + ph.css + ";font-size:18px;'>● " + ph.name + "</span>　第 " + EV.eiffelRound + " 回（全3回）・" + EV.eiffelScore + " 回成功");
+          }
+        }
+      }
+      /* 桜の花びらの漂い */
+      if (EV.petals) {
+        var pos = EV.petals.geometry.attributes.position;
+        var w = SAKURA_DIRS65[EV.petalWind];
+        for (var pi = 0; pi < pos.count; pi++) {
+          var px = pos.getX(pi) + w.dx * 2.6 * dt + Math.sin(elapsed * 2 + pi) * 0.4 * dt;
+          var py = pos.getY(pi) - 0.55 * dt;
+          var pz = pos.getZ(pi) + w.dz * 2.6 * dt;
+          if (py < terrainY(px, pz) + 0.4) { py = terrainY(player.x, player.z) + 8 + Math.random() * 3; px = player.x + (Math.random() - 0.5) * 34; pz = player.z + (Math.random() - 0.5) * 34; }
+          if (px > player.x + 18) px = player.x - 18; if (px < player.x - 18) px = player.x + 18;
+          if (pz > player.z + 18) pz = player.z - 18; if (pz < player.z - 18) pz = player.z + 18;
+          pos.setXYZ(pi, px, py, pz);
+        }
+        pos.needsUpdate = true;
+      }
+      /* 提灯の制限時間 */
+      if (EV.active && EV.active.kind === "shoot" && EV.active.id === "kyoto-lantern") {
+        EV.active.timeLeft -= dt;
+        if (EV.active.timeLeft <= 0) {
+          failEvent65("提灯ナイトゴルフ", "時間切れ… 提灯は " + EV.active.hits + " / 5 だったよ。もう一度！");
+        }
+      }
+      /* パットの転がり */
+      if (EV.putt && EV.putt.rolling) {
+        var p = EV.putt;
+        p.speed = Math.max(0, p.speed - 3.2 * dt);
+        p.ball.position.x += p.dirX * p.speed * dt;
+        p.ball.position.z += p.dirZ * p.speed * dt;
+        p.ball.position.y = terrainY(p.ball.position.x, p.ball.position.z) + 0.22;
+        if (p.speed <= 0) {
+          p.rolling = false;
+          finishPutt65();
+        }
+      }
+      /* 忍者の隠し場所の接近判定 */
+      if (EV.active && EV.active.kind === "hidden") {
+        for (var hi = 0; hi < EV.hidden.length; hi++) {
+          var h = EV.hidden[hi];
+          if (h.found || !h.mesh) continue;
+          var hd = Math.hypot(player.x - h.x, player.z - h.z);
+          if (hd < 12) h.mesh.material.opacity = 0.45; /* 近づくとほのかに光る */
+          if (hd < 4) {
+            if (h.trapped && !h.trapSpawned) {
+              h.trapSpawned = true;
+              h.mesh.material.opacity = 1.0;
+              showBanner("🥷 仕掛け発動！", "忍びの影が現れた！ 倒して隠し場所を確保しよう");
+              spawnEventMob65({
+                name: "忍びの影", x: h.x, z: h.z, hp: 70, speed: 4.6,
+                shirt: 0x241a33, pants: 0x0d0d14, scale: 1.0,
+                onDefeat: (function (hh) {
+                  return function () { onHiddenFound65(hh); };
+                })(h)
+              });
+            } else if (!h.trapped) {
+              onHiddenFound65(h);
+            }
+          }
+        }
+      }
+      /* コイントスのお題の進行と制限時間 */
+      if (EV.coinQuest) {
+        var q = EV.coinQuest;
+        q.tLeft -= dt;
+        if (q.type === "purify" && countPurified() > q.startPurified) {
+          finishCoinQuest65(true);
+        } else if (q.type === "shots" && (EV.shotsFired - q.startShots) >= 5) {
+          finishCoinQuest65(true);
+        } else if (q.type === "goto" && Math.hypot(player.x - q.tx, player.z - q.tz) < 3) {
+          finishCoinQuest65(true);
+        } else if (q.tLeft <= 0) {
+          finishCoinQuest65(false);
+        } else if (_evPanel && _evPanel.style.display === "block" && EV.active && EV.active.kind === "coinquest") {
+          evSetStatus65("⏳ 残り " + Math.ceil(q.tLeft) + "秒　【お題】" + q.text);
+        }
+      }
+      /* コインの放物線アニメ */
+      if (EV.coinAnim) {
+        var ca = EV.coinAnim;
+        ca.t += dt / 0.8;
+        if (ca.t >= 1) {
+          scene.remove(ca.mesh); _disposeFxObj(ca.mesh);
+          var done = ca.onDone;
+          EV.coinAnim = null;
+          if (done) done();
+        } else {
+          var cx = ca.fx + (ca.tx - ca.fx) * ca.t;
+          var cz = ca.fz + (ca.tz - ca.fz) * ca.t;
+          var cy = ca.fy + (ca.ty - ca.fy) * ca.t + Math.sin(ca.t * Math.PI) * 4;
+          ca.mesh.position.set(cx, cy, cz);
+          ca.mesh.rotation.y += dt * 10;
+        }
+      }
+    }
 
     /* 人型3Dゴルファーメッシュ構築（主人公＆残影30名の個別帽子・眼鏡・衣装完全対応） */
     /* 人型ゴルファー構築（商用品質アップグレード： PBR多関節ボーン階層＋Canvas柄シャツ＋立体造形の顔・帽子） */
@@ -2361,7 +3521,10 @@ scene.remove(m.mesh);
       var cDark = new THREE.Color(THEME.fogColor);
       var cPure = new THREE.Color(THEME.fogPure);
       scene.fog.color.copy(cDark.lerp(cPure, ratio));
-      sunLight.intensity = (1.25 + ratio * 0.55) * Math.PI;
+      /* v4.65 修正: 夜は霧の色も暗くする（昼色の霧のままだと遠景が白く霞んで夜に見えない） */
+      scene.fog.color.multiplyScalar(1 - 0.85 * (typeof nightCur65 === "number" ? nightCur65 : 0));
+      /* v4.65: 夜イベント中は太陽光を暗くする（nightCur65 はイベント節で定義。未定義時は昼扱い） */
+      sunLight.intensity = (1.25 + ratio * 0.55) * Math.PI * (1 - 0.90 * (typeof nightCur65 === "number" ? nightCur65 : 0));
       if (duelPortalMesh) {
         var open = isDuelGateOpen();
         duelPortalMesh.material.color.setHex(open ? 0xffd875 : 0x6b3fa0);
@@ -2523,6 +3686,17 @@ scene.remove(m.mesh);
         if (dot < AIM_CONE_COS - 1e-9) continue;
         if (d < bestD) { bestD = d; best = { mob: m, ang: Math.atan2(dx, dz) }; }
       }
+      /* v4.65: イベント用の敵（闘技者・忍びの影・頭領）も自動照準の対象にする */
+      for (var ei = 0; ei < EV.eventMobs.length; ei++) {
+        var em = EV.eventMobs[ei];
+        if (em.defeated) continue;
+        var edx = em.x - player.x, edz = em.z - player.z;
+        var ed = Math.hypot(edx, edz);
+        if (ed < 0.5 || ed > detectR) continue;
+        var edot = (edx / ed) * fx + (edz / ed) * fz;
+        if (edot < AIM_CONE_COS - 1e-9) continue;
+        if (ed < bestD) { bestD = ed; best = { mob: em, ang: Math.atan2(edx, edz) }; }
+      }
       return best;
     }
 
@@ -2544,10 +3718,15 @@ scene.remove(m.mesh);
       var lv = chargeSec >= 1.28 ? 3 : (chargeSec >= 0.58 ? 2 : 1);
       var mult = lv === 3 ? 2.15 : (lv === 2 ? 1.48 : 1.0);
       var club = FOUR_GOD_CLUBS[STATE.clubIdx];
+      /* v4.65: 発射回数を数える（トレビの泉のお題「波動ショットを5発撃て」用） */
+      EV.shotsFired++;
       /* v4.16: 自動補正 — 範囲内に残影がいれば一番近い残影の方向を撃ち方向にし、
          キャラの向きは aimTurn（短時間回転）でその方向へ追随させる */
-      var aimTarget = findAutoAimTarget(club);
+      var aimTarget = EV.duel ? null : findAutoAimTarget(club); /* v4.65: 対決中は自動照準を切る（向きは対決開始時に固定） */
       var shotAng = aimTarget ? aimTarget.ang : player.rotY;
+      /* v4.65: 対決中はチャージ2秒超で「力みすぎ」（飛距離×0.6・横にそれる） */
+      var duelOver65 = !!(EV.duel && chargeSec > 2.0);
+      if (duelOver65) { shotAng += 0.18; showToast("💪 力みすぎ！ 飛距離が落ちた…"); }
       if (aimTarget) {
         aimTurn = { from: player.rotY, to: shotAng, t: 0, dur: 0.14 };
       }
@@ -2618,7 +3797,7 @@ scene.remove(m.mesh);
         );
         orb.position.set(startX, startY + 0.3, startZ);
         scene.add(orb);
-        var targetDist = (16 + lv * 6.5);
+        var targetDist = (16 + lv * 6.5) * (duelOver65 ? 0.6 : 1); /* v4.65: 対決中の力みすぎは飛距離×0.6 */
         var flightT = 0.72;
         PROJECTILES.push({
           club: 2, lv: lv, mesh: orb, x: startX, y: startY + 0.3, z: startZ,
@@ -2853,6 +4032,7 @@ scene.remove(m.mesh);
     });
     document.getElementById("btnFore").onclick = triggerForeRoar;
     document.getElementById("btnPush").onclick = triggerClosePush;
+    document.getElementById("btnEvents").onclick = function () { openEventList65(); }; /* v4.65: イベント一覧を開く */
     document.getElementById("btnQSave").onclick = function () {
       postToParent({ type: "goat:quickSave" });
       showToast("💾 現在地をクイックセーブしました");
@@ -2882,7 +4062,7 @@ scene.remove(m.mesh);
       if (STATE.paused || charging) return;
       ensureAC();
       aimTurn = null; /* v4.16: 前回の向き直り回転が残っていれば、照準合わせと競合しないよう打ち切る */
-      alignAimToCameraOrTarget();
+      if (!EV.duel) alignAimToCameraOrTarget(); /* v4.65: 対決中は向きを固定するため照準合わせをしない */
       charging = true;
       chargeTime = 0;
       chargingPointerId = (pId !== undefined) ? pId : null;
@@ -3213,6 +4393,16 @@ scene.remove(m.mesh);
         postToParent({ type: "goat:openFacility", facility: act.facility });
       } else if (act.type === "branch") {
         postToParent({ type: "goat:triggerBranch", eventKey: act.eventKey });
+      } else if (act.type === "event") {
+        /* v4.65: オープンワールド・イベント */
+        var ev65 = eventById65(act.eventId);
+        if (ev65) openEventIntro65(ev65);
+      } else if (act.type === "duels") {
+        /* v4.65: 対決広場 */
+        openDuelPanel65();
+      } else if (act.type === "quiz") {
+        /* v4.65: 4大メジャークイズ */
+        startQuiz65();
       } else if (act.type === "subtrial_hint") {
         if (STATE.subTrialDone) {
           showToast("✓ この聖地の神話試練はすでに制覇しています");
@@ -3732,6 +4922,11 @@ scene.remove(m.mesh);
         var stepD = Math.hypot(p.vx * dt, p.vz * dt);
         p.x += p.vx * dt;
         p.z += p.vz * dt;
+        /* v4.65: 屋上ゴルフの強風が弾を横に流す（イベント中のみ） */
+        if (EV.wind) {
+          p.x += EV.wind.dirX * EV.wind.speed * dt;
+          p.z += EV.wind.dirZ * EV.wind.speed * dt;
+        }
         p.dist += stepD;
         p.stepAcc = (p.stepAcc || 0) + stepD;
 
@@ -3774,8 +4969,17 @@ scene.remove(m.mesh);
                 damageMob(m, p.dmg, { isCrit: p.isCrit, stunSec: sandBlind ? 5.0 : 1.5, blindSec: sandBlind ? 5.0 : 0 });
               }
             } /* v4.29 P-4: forEach → for（処理内容・順序は同一） */
+            /* v4.65: 白虎の着弾範囲にイベント用の敵がいればダメージ */
+            for (var _aoej = 0; _aoej < EV.eventMobs.length; _aoej++) {
+              var _em = EV.eventMobs[_aoej];
+              if (!_em.defeated && (_em.x - p.x) * (_em.x - p.x) + (_em.z - p.z) * (_em.z - p.z) <= aoeR2) {
+                _em.stunTimer = Math.max(_em.stunTimer, sandBlind ? 5.0 : 1.5);
+                damageEventMob65(_em, p.dmg);
+              }
+            }
             if (sandBlind) showToast("🌪 白虎・バンカー砂煙目くらまし発動！（周囲5秒スタン）");
             checkSubTrialCrystalHit(p.x, gy + 2, p.z, 6.5);
+            if (EV.duel) onDuelShotLand65(p.x, p.z); /* v4.65: 対決のロブ着弾を記録 */
             scene.remove(p.mesh);
             _disposeFxObj(p.mesh); /* v4.15: 波動弾の除去時に解放（蓄積の修正） */
             PROJECTILES.splice(pi, 1);
@@ -3791,6 +4995,14 @@ scene.remove(m.mesh);
 
         /* 神話の試練クリスタルへの命中判定 */
         if (checkSubTrialCrystalHit(p.x, p.y, p.z, 2.8) && !p.pierce) {
+          scene.remove(p.mesh);
+          _disposeFxObj(p.mesh); /* v4.15: 波動弾の除去時に解放（蓄積の修正） */
+          PROJECTILES.splice(pi, 1);
+          continue;
+        }
+
+        /* v4.65: イベントの射撃ターゲットへの命中判定（提灯・ブイ・屋上の的） */
+        if (EV.targets.length > 0 && checkEventTargets65(p.x, p.y, p.z, 1.2) && !p.pierce) {
           scene.remove(p.mesh);
           _disposeFxObj(p.mesh); /* v4.15: 波動弾の除去時に解放（蓄積の修正） */
           PROJECTILES.splice(pi, 1);
@@ -3815,6 +5027,18 @@ scene.remove(m.mesh);
               });
               if (p.club === 3) showToast("🐢 玄武・隠密確定スタン！（4.5秒静止）");
               if (!p.pierce) { removeProj = true; break; }
+            }
+          }
+          /* v4.65: イベント用の敵（闘技者・忍びの影・頭領）との衝突判定 */
+          if (EV.eventMobs.length > 0) {
+            for (var ej = 0; ej < EV.eventMobs.length; ej++) {
+              var em = EV.eventMobs[ej];
+              if (em.defeated) continue;
+              if ((em.x - p.x) * (em.x - p.x) + (em.z - p.z) * (em.z - p.z) < 2.4025) {
+                em.stunTimer = Math.max(em.stunTimer, p.club === 3 ? 4.5 : (p.lv === 3 ? 1.4 : 0.4));
+                damageEventMob65(em, p.dmg);
+                if (!p.pierce) { removeProj = true; break; }
+              }
             }
           }
           if (removeProj || p.dist >= p.maxDist) {
@@ -3989,6 +5213,7 @@ scene.remove(m.mesh);
       camera.lookAt(player.x, pyTerrain + 1.45, player.z);
 
       renderGauges(elapsed);
+      updateEvents65(dt, elapsed); /* v4.65: イベントの毎フレーム更新（夜の補間・花びら・ブイ・パット・隠し場所など） */
       /* v4.27 P-W2: ミニマップは約15Hzに間引く（156pxの地図では最高速でも1更新2px未満のため見た目は変わらない。タップ瞬移の座標計算は描画と独立）。 */
       if (elapsed - _lastMiniT >= 0.066) { _lastMiniT = elapsed; renderMinimap(); }
       renderer.render(scene, camera);
@@ -4103,6 +5328,7 @@ setTimeout(function(){
     var ang = Math.sin(t * Math.PI * 2 / 300) * 0.22;
     sunLight.position.x = Math.cos(baseA + ang) * R;
     sunLight.position.z = Math.sin(baseA + ang) * R;
-    hemiLight.intensity = 0.72 * Math.PI * (1 + 0.07 * Math.sin(t * Math.PI * 2 / 180));
+    /* v4.65: 夜イベント中は半球光も暗くする */
+    hemiLight.intensity = 0.72 * Math.PI * (1 + 0.07 * Math.sin(t * Math.PI * 2 / 180)) * (1 - 0.88 * (typeof nightCur65 === "number" ? nightCur65 : 0));
   }, 1000);
 })();

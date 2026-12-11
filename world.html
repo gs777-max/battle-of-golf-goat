@@ -5,7 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7' fill='%23ffd059'/%3E%3Ccircle cx='8' cy='8' r='7' fill='none' stroke='%23a67c00' stroke-width='1'/%3E%3C/svg%3E"> <!-- v4.36 A-2: favicon 404 解消（data-URI） -->
-  <title>BATTLE OF GOLF - GOAT | Next-Gen 3D Action RPG World v4.64 | WebGL版</title>
+  <title>BATTLE OF GOLF - GOAT | Next-Gen 3D Action RPG World v4.65 | WebGL版</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Noto+Sans+JP:wght@400;700;900&family=Noto+Serif+JP:wght@700;900&display=swap">
@@ -794,6 +794,120 @@
       }
     }
 
+    /* v4.65: オープンワールド・イベント用パネル（各ステージのイベント・対決・クイズ）。
+       文字は小さくしない（本文14px以上・ボタン15px以上・タップ高さ44px以上）。 */
+    #eventPanel {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 30;
+      display: none;
+      width: min(560px, calc(100vw - 28px));
+      max-height: min(640px, calc(100vh - 40px));
+      overflow-y: auto;
+      background: linear-gradient(160deg, rgba(26, 30, 60, 0.98), rgba(12, 14, 30, 0.98));
+      border: 2px solid #ffd875;
+      border-radius: 16px;
+      box-shadow: 0 18px 60px rgba(0, 0, 0, 0.85), 0 0 30px rgba(255, 210, 90, 0.25);
+      padding: 18px 18px 14px;
+      color: #fff7df;
+    }
+
+    #evTitle {
+      font-family: 'Noto Serif JP', serif;
+      font-size: 20px;
+      font-weight: 900;
+      letter-spacing: 1px;
+      color: #fff1be;
+      text-shadow: 0 0 16px rgba(255, 195, 55, 0.6);
+      margin-bottom: 4px;
+    }
+
+    #evDesc {
+      font-size: 14px;
+      line-height: 1.75;
+      color: #e6ecff;
+    }
+
+    #evStatus {
+      font-size: 14px;
+      font-weight: 700;
+      color: #ffd875;
+      margin-top: 8px;
+      min-height: 20px;
+    }
+
+    #evControls {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .evBtn {
+      min-height: 48px;
+      font-size: 16px;
+      font-weight: 800;
+      font-family: 'Noto Sans JP', sans-serif;
+      color: #1d1402;
+      background: linear-gradient(135deg, #ffd875, #f0b429);
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      padding: 10px 14px;
+      text-align: center;
+    }
+
+    .evBtn:active { transform: scale(0.98); }
+
+    .evBtn.ghost {
+      background: rgba(255, 255, 255, 0.12);
+      color: #fff7df;
+      border: 1.5px solid rgba(255, 216, 117, 0.55);
+    }
+
+    .evBtn:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
+
+    .evBtn .sub {
+      display: block;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #5a4310;
+      margin-top: 2px;
+    }
+
+    .evBtn.ghost .sub { color: #c9d4ff; }
+
+    #evReward {
+      font-size: 13.5px;
+      color: #b8ffd0;
+      margin-top: 10px;
+      line-height: 1.6;
+    }
+
+    #evCloseRow {
+      display: flex;
+      justify-content: flex-end;
+      margin-top: 12px;
+    }
+
+    #evPuttWrap { margin-top: 6px; }
+    #evPuttPower {
+      width: 100%;
+      height: 44px;
+      accent-color: #ffd875;
+    }
+    #evPuttVal {
+      font-size: 16px;
+      font-weight: 800;
+      color: #ffd875;
+      text-align: center;
+    }
+
     /* v4.43: 読み込みスピナーの回転（対戦側と同型） */
     @keyframes spin { to { transform: rotate(360deg); } }
 
@@ -826,16 +940,16 @@
       #minimap { width: 104px !important; height: 104px !important; }
     }
   </style>
-<script src="assets/diag-overlay.js?v=4.64"></script>
+<script src="assets/diag-overlay.js?v=4.65"></script>
 <script type="importmap">
 {"imports":{
- "three": "./assets/lib/r180/three.module.js?v=4.64",
+ "three": "./assets/lib/r180/three.module.js?v=4.65",
  "three/addons/": "./assets/lib/r180/addons/",
- "three/addons/loaders/GLTFLoader.js": "./assets/lib/r180/addons/loaders/GLTFLoader.js?v=4.64",
- "three/addons/libs/meshopt_decoder.module.js": "./assets/lib/r180/addons/libs/meshopt_decoder.module.js?v=4.64"
+ "three/addons/loaders/GLTFLoader.js": "./assets/lib/r180/addons/loaders/GLTFLoader.js?v=4.65",
+ "three/addons/libs/meshopt_decoder.module.js": "./assets/lib/r180/addons/libs/meshopt_decoder.module.js?v=4.65"
 }}
 </script>
-<script type="module" src="assets/lib/r180/bootstrap-world.js?v=4.64"></script>
+<script type="module" src="assets/lib/r180/bootstrap-world.js?v=4.65"></script>
 </head>
 
 <body>
@@ -900,6 +1014,7 @@
       <button class="abtn" id="btnFore" title="Eキー：周囲の残影を一斉にひるませる咆哮（球消費なし）">[E] 📢 FORE!咆哮</button>
       <button class="abtn" id="btnPush" title="Fキー：至近距離の残影を吹き飛ばす緊急護身（球消費なし）">[F] 💨 緊急押返し</button>
       <button class="abtn" id="btnQSave" title="Qキー：現在地をクイックセーブ">[Q] 💾 即保存</button>
+      <button class="abtn" id="btnEvents" title="このエリアのイベント・対決・クイズの一覧を開く">🎪 イベント</button>
     </div>
   </div>
 
@@ -945,6 +1060,16 @@
     <div id="bannerSub"></div>
   </div>
   <div id="toastArea"></div>
+
+  <!-- v4.65: オープンワールド・イベント用パネル -->
+  <div id="eventPanel" role="dialog" aria-label="オープンワールド・イベント">
+    <div id="evTitle"></div>
+    <div id="evDesc"></div>
+    <div id="evStatus"></div>
+    <div id="evControls"></div>
+    <div id="evReward"></div>
+    <div id="evCloseRow"><button class="evBtn ghost" id="evCloseBtn" style="min-width:140px;">閉じる</button></div>
+  </div>
 
   
   
