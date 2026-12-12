@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes"> <!-- v4.63 J-3: ホーム画面追加時の全画面表示（golf.html と同一） -->
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7' fill='%23ffd059'/%3E%3Ccircle cx='8' cy='8' r='7' fill='none' stroke='%23a67c00' stroke-width='1'/%3E%3C/svg%3E"> <!-- v4.36 A-2: favicon 404 解消（data-URI） -->
-<title>BATTLE OF GOLF - GOAT | WebGL版（v4.67）</title>
+<title>BATTLE OF GOLF - GOAT | WebGL版（v4.68）</title>
 <!-- v4.50 A-2: cdnjs への preconnect を削除（サイト内のどこからも cdnjs を読んでいないため。archive.org・Google Fonts の preconnect は使用中のため残す） -->
 <!-- v4.52 C-1: fonts.googleapis.com への dns-prefetch を削除（29行目の preconnect が DNS 解決を含むため重複。フォントの読み込み経路は不変） -->
 <link rel="preconnect" href="https://archive.org">
@@ -255,7 +255,11 @@
   }
   .mode-card .mt { font-size: 17px; font-weight: 900; color: var(--gold-bright); display: flex; justify-content: space-between; }
   .mode-card .md { font-size: 12px; color: var(--text-sub); line-height: 1.7; margin-top: 7px; }
-  .mode-card .saveinfo { font-size: 11px; color: var(--emerald); margin-top: 8px; font-weight: 700; min-height: 16px; }
+  /* v4.68: セーブ情報の行を 11px→12.5px に（J-2 と同じ水準。タイトル画面の「つづきから」周りを読みやすくする）。
+     色は従来どおり var(--emerald)。セーブなしの行は JS 側で var(--text-sub) に変える。 */
+  .mode-card .saveinfo { font-size: 12.5px; color: var(--emerald); margin-top: 8px; font-weight: 700; min-height: 18px; line-height: 1.6; }
+  /* v4.68: 「つづきから遊ぶ」の導線説明（選んでいるモードの続きを再開することを一言で示す） */
+  #continueHint { margin-top: 12px; font-size: 12.5px; color: var(--text-sub); line-height: 1.7; }
 
   .action-row { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 24px; }
   .bigbtn {
@@ -508,7 +512,7 @@
   #narrText { font-size: 0.82rem !important; }
 }
 </style>
-<script src="assets/diag-overlay.js?v=4.67"></script>
+<script src="assets/diag-overlay.js?v=4.68"></script>
 </head>
 <body>
 
@@ -586,16 +590,33 @@
       <div class="saveinfo" id="saveInfoFree"></div>
     </div>
     <div class="action-row">
-      <button class="bigbtn" id="continueBtn" style="display:none">▶ 中断地点から再開（レジューム）</button>
+      <!-- v4.68: 文言を「▶ つづきから遊ぶ」に。モード名と主人公名は JS（refreshTitleSaveBadges）が付ける -->
+      <button class="bigbtn" id="continueBtn" style="display:none">▶ つづきから遊ぶ</button>
       <button class="bigbtn" id="toCharBtn">✦ 新たな旅を始める</button>
       <button class="bigbtn" id="toFreeBtn" style="color:#fffaf0;background:linear-gradient(135deg,#0e7d8a,#07525e);border-color:var(--cyan);box-shadow:0 6px 24px rgba(60,200,215,.35)">⛳ フリーラウンドへ</button>
       <button class="bigbtn ngplus" id="ngPlusBtn" style="display:none">🌟 周回プレイ（New Game+）</button>
       <button class="bigbtn ghost" id="loadSlotBtn">📂 セーブスロット（5枠）</button>
     </div>
+    <!-- v4.68: 「つづきから遊ぶ」の導線説明。セーブがあるときだけ JS が表示する -->
+    <div id="continueHint" style="display:none">「つづきから遊ぶ」は、いま選んでいるモード（✓ 選択中）の続きを再開します。セーブは自動で残ります。</div>
     <div style="margin-top:16px;font-size:11.5px;color:#7e88ab;">
-      Complete Master Edition v4.67【WebGL版・新エンジン】｜ 全5エリア＋天空の神域 ｜ 全11コース3D決戦 ｜ 全11枠ギア80種 ｜ 四神波動MAX ｜ 5モード高速移動搭載
+      Complete Master Edition v4.68【WebGL版・新エンジン】｜ 全5エリア＋天空の神域 ｜ 全11コース3D決戦 ｜ 全11枠ギア80種 ｜ 四神波動MAX ｜ 5モード高速移動搭載
     </div>
     <div id="engineChip" style="margin-top:8px;font-size:11.5px;color:#ffd875;font-weight:700;">描画: 確認中…（ワールドに入ると実際に描いている方式が表示されます）</div>
+  </div>
+</div>
+
+<!-- ===== v4.68: 新しい旅を始める前の確認（続きのデータがあるときだけ出す） ===== -->
+<div class="overlay" id="newJourneyConfirmScr" style="display:none">
+  <div class="hero-panel" style="max-width:600px">
+    <div class="myth-eyebrow">BEFORE YOU BEGIN A NEW JOURNEY</div>
+    <div style="font-family:'Noto Serif JP',serif;font-size:22px;font-weight:900;color:var(--gold-bright);">続きのデータを上書きしますか？</div>
+    <div id="newJourneyConfirmText" style="margin-top:14px;font-size:14px;line-height:1.9;color:var(--text);text-align:left;"></div>
+    <div style="margin-top:6px;font-size:12.5px;line-height:1.7;color:var(--text-sub);text-align:left;">※ セーブスロットに自分で保存した記録は残ります。新しい旅を始める前に「📂 セーブスロット」から残しておくこともできます。</div>
+    <div class="action-row">
+      <button class="bigbtn ghost" id="newJourneyCancelBtn">やめる（続きを残す）</button>
+      <button class="bigbtn" id="newJourneyOkBtn">はじめる（続きを上書き）</button>
+    </div>
   </div>
 </div>
 
@@ -3898,6 +3919,13 @@ narrate("中断されていた真剣勝負のラウンドを、その一打か�
 /* =========================================================================
    第8部：タイトル画面・主人公選択・postMessageイベントリスナー初期化
    ========================================================================= */
+/* v4.68: タイトル画面のセーブ／復元まわりを分かりやすくする。
+   - セーブ情報の文言を平易に（「中断データあり」→「つづきから遊べます」、
+     「新規プレイ可能」→「セーブはまだありません」）。
+   - どこから再開するかを一言で添える（対戦の途中／フリーラウンドの途中／ワールドの続き）。
+   - 「つづきから遊ぶ」ボタンにモード名と主人公名を入れる（どちらのモードの続きか分かるように）。
+   - 導線の説明（#continueHint）は、選んでいるモードにセーブがあるときだけ表示する。
+   セーブキー・形式・ゲームロジック・数値は不変。 */
 function refreshTitleSaveBadges(){
   ["normal", "goat"].forEach(function(m){
     var el = document.getElementById(m === "goat" ? "saveInfoGoat" : "saveInfoNormal");
@@ -3906,16 +3934,29 @@ function refreshTitleSaveBadges(){
       var st = JSON.parse(localStorage.getItem(resumeKey(m)) || "null");
       if(st && st.playerName){
         var rk = getRankObj(st.tp || 0);
-        el.textContent = "💾 中断データあり：" + st.playerName + "｜" + (AREAS[st.area]?AREAS[st.area].name:"京都") + "｜" + rk.title + "｜難易度：" + diffDef(stateDifficulty(st)).name + "｜飛距離：" + distClassDef(stateDistClass(st)).name + (st.activeBattle ? "（⛳対戦中）" : "");
+        /* 再開地点：対戦の途中（1打単位レジューム）→ フリーラウンドの途中 → ワールドの続き
+           の順は resumeFromLoadedState() と同じ優先順位。 */
+        var where = "｜ワールドの続きから再開";
+        if(st.activeBattle && st.activeBattle.course) where = "｜⛳ 対戦の途中から再開";
+        else if(st.activeFree && st.activeFree.course) where = "｜⛳ フリーラウンドの途中から再開";
+        el.style.color = "";
+        el.textContent = "💾 つづきから遊べます：" + st.playerName + "｜" + (AREAS[st.area]?AREAS[st.area].name:"京都") + "｜" + rk.title + "｜難易度：" + diffDef(stateDifficulty(st)).name + "｜飛距離：" + distClassDef(stateDistClass(st)).name + where;
       } else {
-        el.textContent = "新規プレイ可能";
+        el.style.color = "var(--text-sub)";
+        el.textContent = "セーブはまだありません";
       }
     } catch(e){ el.textContent = ""; }
   });
 
   var curSaved = null;
   try { curSaved = JSON.parse(localStorage.getItem(resumeKey(selectedMode)) || "null"); } catch(e){}
-  document.getElementById("continueBtn").style.display = (curSaved && curSaved.playerName) ? "inline-block" : "none";
+  var hasContinue = !!(curSaved && curSaved.playerName);
+  var cb = document.getElementById("continueBtn");
+  if(hasContinue){
+    cb.textContent = "▶ つづきから遊ぶ（" + (selectedMode === "goat" ? "GOATモード" : "通常モード") + "・" + curSaved.playerName + "）";
+  }
+  cb.style.display = hasContinue ? "inline-block" : "none";
+  document.getElementById("continueHint").style.display = hasContinue ? "block" : "none";
   document.getElementById("ngPlusBtn").style.display = (META.clearedCount > 0) ? "inline-block" : "none";
 }
 
@@ -4148,23 +4189,51 @@ document.getElementById("continueBtn").onclick = function(){
   } catch(e){}
 };
 
-document.getElementById("toCharBtn").onclick = function(){
-  SOUND.resume(); SOUND.setBGM("title"); SOUND.sfx("click");
-  pendingNgPlus = false;
+/* v4.68: 新しい旅を始める前の確認。
+   選んだモードに続きのデータがあると、新しい旅を最後まで進めたときに
+   enterWorld() 末尾の saveResume() で今の続きのデータが上書きされる
+   （途中で引き返せば残るが、ボタンだけではそれが分からない）。
+   誤タップで進みを失わないよう、続きのデータがあるときだけ確認を出し、
+   「やめる」を選べばタイトル画面に留まる。セーブキー・形式は不変。 */
+function titleSavedState(mode){
+  try { var st = JSON.parse(localStorage.getItem(resumeKey(mode)) || "null"); return (st && st.playerName) ? st : null; } catch(e){ return null; }
+}
+function requestNewJourney(isNgPlus){
+  var mode = isNgPlus ? "normal" : selectedMode;
+  var st = titleSavedState(mode);
+  window.__pendingNewJourneyNgPlus = isNgPlus;
+  if(!st){ proceedNewJourney(); return; }
+  var rk = getRankObj(st.tp || 0);
+  var areaName = AREAS[st.area] ? AREAS[st.area].name : "京都";
+  document.getElementById("newJourneyConfirmText").innerHTML =
+    "「" + escHtml(st.playerName) + "」さんの続きのデータがあります（" + escHtml(areaName) + "・" + escHtml(rk.title) + "）。<br>" +
+    (isNgPlus ? "周回プレイを始めると、" : "新しい旅を始めると、") +
+    "今の続きのデータは新しい旅のデータで上書きされ、元に戻せません。";
+  document.getElementById("newJourneyConfirmScr").style.display = "flex";
+}
+function proceedNewJourney(){
+  var isNgPlus = !!window.__pendingNewJourneyNgPlus;
+  document.getElementById("newJourneyConfirmScr").style.display = "none";
+  SOUND.resume(); SOUND.setBGM("title"); SOUND.sfx(isNgPlus ? "artifact" : "click");
+  pendingNgPlus = isNgPlus;
+  if(isNgPlus) selectedMode = "normal";
   document.getElementById("titleScr").style.display = "none";
   document.getElementById("charScr").style.display = "flex";
   document.getElementById("nameInput").value = selectedHeroId;
   renderCharSelection();
+}
+document.getElementById("newJourneyCancelBtn").onclick = function(){
+  SOUND.sfx("click");
+  document.getElementById("newJourneyConfirmScr").style.display = "none";
+};
+document.getElementById("newJourneyOkBtn").onclick = function(){ proceedNewJourney(); };
+
+document.getElementById("toCharBtn").onclick = function(){
+  requestNewJourney(false);
 };
 
 document.getElementById("ngPlusBtn").onclick = function(){
-  SOUND.resume(); SOUND.setBGM("title"); SOUND.sfx("artifact");
-  pendingNgPlus = true;
-  selectedMode = "normal";
-  document.getElementById("titleScr").style.display = "none";
-  document.getElementById("charScr").style.display = "flex";
-  document.getElementById("nameInput").value = selectedHeroId;
-  renderCharSelection();
+  requestNewJourney(true);
 };
 
 document.getElementById("loadSlotBtn").onclick = function(){
