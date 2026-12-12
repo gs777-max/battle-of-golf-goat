@@ -2402,6 +2402,9 @@ if(isFinite(px) && isFinite(pz) && Math.abs(px) <= 600 && Math.abs(pz) <= 600){ 
       setNightMode65(false);
       EV.wind = null;
       if (EV.coinAnim) { scene.remove(EV.coinAnim.mesh); _disposeFxObj(EV.coinAnim.mesh); }
+      /* v4.67: お題の目印リング（goto／purify）が残っていたら、ここで片付ける。
+         従来は EV.coinQuest = null だけで、リングがシーンに残り続けた。 */
+      if (EV.coinQuest && EV.coinQuest.marker) { scene.remove(EV.coinQuest.marker); _disposeFxObj(EV.coinQuest.marker); }
       EV.active = null; EV.duel = null; EV.coinQuest = null; EV.coinAnim = null;
       closeEventPanel65();
     }
@@ -2624,6 +2627,12 @@ if(isFinite(px) && isFinite(pz) && Math.abs(px) <= 600 && Math.abs(pz) <= 600){ 
         var roll = Math.random() * 100, acc = 0, tier = tiers[2];
         for (var i = 0; i < tiers.length; i++) { acc += tiers[i].w; if (roll < acc) { tier = tiers[i]; break; } }
         var q = COIN_QUESTS65[Math.floor(Math.random() * COIN_QUESTS65.length)];
+        /* v4.67: 全残影を浄化済みで「purify」が出たら達成不能になるため、他のお題に引き直す
+           （残影0体のエリアでも同じ）。引き直しは「purify」以外から選ぶ。 */
+        if (q.type === "purify" && countPurified() >= MOBS.length) {
+          var rest65 = COIN_QUESTS65.filter(function (qq) { return qq.type !== "purify"; });
+          q = rest65[Math.floor(Math.random() * rest65.length)];
+        }
         showTreviQuest65._tier = tier;
         showTreviQuest65._q = q;
         return;
@@ -2644,6 +2653,19 @@ if(isFinite(px) && isFinite(pz) && Math.abs(px) <= 600 && Math.abs(pz) <= 600){ 
           mk.position.set(0, terrainY(0, -20) + 0.12, -20);
           scene.add(mk);
           EV.coinQuest.marker = mk;
+        }
+        if (q.type === "purify") {
+          /* v4.67: 一番近い未浄化の残影の足元に金色のリングを表示する（goto の目印と同じ形）。
+             残影は歩き回るため、位置は毎フレームの進行チェックで追いかける。 */
+          var nm65 = nearestUnpurifiedMob65();
+          if (nm65) {
+            var mk2 = new THREE.Mesh(new THREE.RingGeometry(1.6, 2.0, 28),
+              new THREE.MeshBasicMaterial({ color: 0xffd875, side: THREE.DoubleSide, transparent: true, opacity: 0.9, depthWrite: false }));
+            mk2.rotation.x = -Math.PI / 2;
+            mk2.position.set(nm65.x, terrainY(nm65.x, nm65.z) + 0.12, nm65.z);
+            scene.add(mk2);
+            EV.coinQuest.marker = mk2;
+          }
         }
         openEventPanel65("⛲ トレビの泉のコイントス",
           "🎊 運勢は <b>" + tier.name + "</b>！<br>【お題】" + q.text + "<br>達成すれば TP＋" + tier.tp + "／賞金＋¥" + tier.gold.toLocaleString() + "！",
@@ -3110,6 +3132,12 @@ if(isFinite(px) && isFinite(pz) && Math.abs(px) <= 600 && Math.abs(pz) <= 600){ 
       if (EV.coinQuest) {
         var q = EV.coinQuest;
         q.tLeft -= dt;
+        /* v4.67: 「purify」の目印リングは一番近い未浄化の残影を追いかける。
+           残影が浄化されれば同じフレームの進行チェックでお題達成になる。 */
+        if (q.type === "purify" && q.marker) {
+          var nm67 = nearestUnpurifiedMob65();
+          if (nm67) q.marker.position.set(nm67.x, terrainY(nm67.x, nm67.z) + 0.12, nm67.z);
+        }
         if (q.type === "purify" && countPurified() > q.startPurified) {
           finishCoinQuest65(true);
         } else if (q.type === "shots" && (EV.shotsFired - q.startShots) >= 5) {
@@ -3506,6 +3534,18 @@ scene.remove(m.mesh);
       var c = 0;
       for (var i = 0; i < MOBS.length; i++) if (MOBS[i].purified) c++;
       return c;
+    }
+
+    /* v4.67: 一番近い未浄化の残影を返す（コイントス「purify」の目印用）。なければ null。 */
+    function nearestUnpurifiedMob65() {
+      var best = null, bestD = Infinity;
+      for (var i = 0; i < MOBS.length; i++) {
+        var m = MOBS[i];
+        if (m.purified) continue;
+        var d = Math.hypot(m.x - player.x, m.z - player.z);
+        if (d < bestD) { bestD = d; best = m; }
+      }
+      return best;
     }
 
     function isDuelGateOpen() {
