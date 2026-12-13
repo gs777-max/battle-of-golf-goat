@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes"> <!-- v4.63 J-3: ホーム画面追加時の全画面表示（golf.html と同一） -->
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7' fill='%23ffd059'/%3E%3Ccircle cx='8' cy='8' r='7' fill='none' stroke='%23a67c00' stroke-width='1'/%3E%3C/svg%3E"> <!-- v4.36 A-2: favicon 404 解消（data-URI） -->
-<title>BATTLE OF GOLF - GOAT | WebGL版（v4.68）</title>
+<title>BATTLE OF GOLF - GOAT | WebGL版（v4.69）</title>
 <!-- v4.50 A-2: cdnjs への preconnect を削除（サイト内のどこからも cdnjs を読んでいないため。archive.org・Google Fonts の preconnect は使用中のため残す） -->
 <!-- v4.52 C-1: fonts.googleapis.com への dns-prefetch を削除（29行目の preconnect が DNS 解決を含むため重複。フォントの読み込み経路は不変） -->
 <link rel="preconnect" href="https://archive.org">
@@ -512,7 +512,7 @@
   #narrText { font-size: 0.82rem !important; }
 }
 </style>
-<script src="assets/diag-overlay.js?v=4.68"></script>
+<script src="assets/diag-overlay.js?v=4.69"></script>
 </head>
 <body>
 
@@ -595,12 +595,13 @@
       <button class="bigbtn" id="toCharBtn">✦ 新たな旅を始める</button>
       <button class="bigbtn" id="toFreeBtn" style="color:#fffaf0;background:linear-gradient(135deg,#0e7d8a,#07525e);border-color:var(--cyan);box-shadow:0 6px 24px rgba(60,200,215,.35)">⛳ フリーラウンドへ</button>
       <button class="bigbtn ngplus" id="ngPlusBtn" style="display:none">🌟 周回プレイ（New Game+）</button>
-      <button class="bigbtn ghost" id="loadSlotBtn">📂 セーブスロット（5枠）</button>
+      <!-- v4.69: ボタン名を「📂 セーブスロットで保存・再開（5枠）」に。スロットが「自分で保存した記録を残す・そこから再開する」場所だと名前だけで分かるようにする（「つづきから遊ぶ」は自動セーブの続き、こちらは手動で残した記録、という関係が分かるように）。仕組み・キー・挙動は不変 -->
+      <button class="bigbtn ghost" id="loadSlotBtn">📂 セーブスロットで保存・再開（5枠）</button>
     </div>
     <!-- v4.68: 「つづきから遊ぶ」の導線説明。セーブがあるときだけ JS が表示する -->
     <div id="continueHint" style="display:none">「つづきから遊ぶ」は、いま選んでいるモード（✓ 選択中）の続きを再開します。セーブは自動で残ります。</div>
     <div style="margin-top:16px;font-size:11.5px;color:#7e88ab;">
-      Complete Master Edition v4.68【WebGL版・新エンジン】｜ 全5エリア＋天空の神域 ｜ 全11コース3D決戦 ｜ 全11枠ギア80種 ｜ 四神波動MAX ｜ 5モード高速移動搭載
+      Complete Master Edition v4.69【WebGL版・新エンジン】｜ 全5エリア＋天空の神域 ｜ 全11コース3D決戦 ｜ 全11枠ギア80種 ｜ 四神波動MAX ｜ 5モード高速移動搭載
     </div>
     <div id="engineChip" style="margin-top:8px;font-size:11.5px;color:#ffd875;font-weight:700;">描画: 確認中…（ワールドに入ると実際に描いている方式が表示されます）</div>
   </div>
@@ -612,7 +613,7 @@
     <div class="myth-eyebrow">BEFORE YOU BEGIN A NEW JOURNEY</div>
     <div style="font-family:'Noto Serif JP',serif;font-size:22px;font-weight:900;color:var(--gold-bright);">続きのデータを上書きしますか？</div>
     <div id="newJourneyConfirmText" style="margin-top:14px;font-size:14px;line-height:1.9;color:var(--text);text-align:left;"></div>
-    <div style="margin-top:6px;font-size:12.5px;line-height:1.7;color:var(--text-sub);text-align:left;">※ セーブスロットに自分で保存した記録は残ります。新しい旅を始める前に「📂 セーブスロット」から残しておくこともできます。</div>
+    <div style="margin-top:6px;font-size:12.5px;line-height:1.7;color:var(--text-sub);text-align:left;">※ セーブスロットに自分で保存した記録は残ります。新しい旅を始める前に「📂 セーブスロットで保存・再開」から残しておくこともできます。</div>
     <div class="action-row">
       <button class="bigbtn ghost" id="newJourneyCancelBtn">やめる（続きを残す）</button>
       <button class="bigbtn" id="newJourneyOkBtn">はじめる（続きを上書き）</button>
@@ -3262,7 +3263,7 @@ function openMainModal(kind, initTab){
       { id:"events", label:"⚖ 現在地の岐路・誘惑" }
     ];
   } else if(kind === "saveslots"){
-    titleEl.textContent = "📂 セーブスロット管理（全5枠）";
+    titleEl.textContent = "📂 セーブスロット管理（保存・再開／全5枠）";
     tabs = [{ id:"save", label:"💾 スロット一覧" }];
   }
 
