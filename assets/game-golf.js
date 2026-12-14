@@ -6742,6 +6742,8 @@ put('earL', J.head, true); put('earR', J.head, true); put('nose', J.head, true);
     }
     this._confettiRaf=null;
     const animate=()=>{
+      /* v4.71: 非表示中は紙吹雪の更新・描画を止める（粒子はその場で止まり、復帰後に続きから降る）。 */
+      if(document.hidden){ try { var _D71 = window.__GOAT_DIAG__; if (_D71) { _D71.hiddenSkip = _D71.hiddenSkip || {}; _D71.hiddenSkip.confetti = (_D71.hiddenSkip.confetti || 0) + 1; } } catch (e) {} this._confettiRaf=requestAnimationFrame(animate); return; }
       ctx.clearRect(0,0,cv.width,cv.height);
       particles.forEach(p=>{
         p.x+=p.vx;p.y+=p.vy;p.rot+=p.rv;
@@ -8510,6 +8512,8 @@ document.addEventListener('DOMContentLoaded', function () {
         pipRunning = false;
         return;
       }
+      /* v4.71: 非表示中は小窓の第2描画を止める（期限切れ判定は上にあるため、ラベルは従来どおり期限で消える）。 */
+      if(document.hidden){ try { var _D71 = window.__GOAT_DIAG__; if (_D71) { _D71.hiddenSkip = _D71.hiddenSkip || {}; _D71.hiddenSkip.pip = (_D71.hiddenSkip.pip || 0) + 1; } } catch (e) {} requestAnimationFrame(pipLoop); return; }
       if(!g.playerMesh || !g.pinPos){ requestAnimationFrame(pipLoop); return; }
       var W = window.innerWidth, H = window.innerHeight;
       var S = W < 820 ? 148 : 272;
