@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes"> <!-- v4.63 J-3: ホーム画面追加時の全画面表示（golf.html と同一） -->
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7' fill='%23ffd059'/%3E%3Ccircle cx='8' cy='8' r='7' fill='none' stroke='%23a67c00' stroke-width='1'/%3E%3C/svg%3E"> <!-- v4.36 A-2: favicon 404 解消（data-URI） -->
-<title>BATTLE OF GOLF - GOAT | WebGL版（v4.71）</title>
+<title>BATTLE OF GOLF - GOAT | WebGL版（v4.72）</title>
 <!-- v4.50 A-2: cdnjs への preconnect を削除（サイト内のどこからも cdnjs を読んでいないため。archive.org・Google Fonts の preconnect は使用中のため残す） -->
 <!-- v4.52 C-1: fonts.googleapis.com への dns-prefetch を削除（29行目の preconnect が DNS 解決を含むため重複。フォントの読み込み経路は不変） -->
 <link rel="preconnect" href="https://archive.org">
@@ -457,9 +457,9 @@
   .icard.equipped { outline: 2px solid var(--emerald); }
   .icard-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
   .icard-name { font-weight: 800; font-size: 14px; color: #fff; }
-  .tier-stars { color: var(--gold); font-size: 11px; letter-spacing: 1px; font-weight: 800; }
-  .icard-desc { font-size: 11.5px; color: var(--text-sub); line-height: 1.55; flex: 1; }
-  .icard-stat { font-size: 11px; color: var(--cyan); font-weight: 700; }
+  .tier-stars { color: var(--gold); font-size: 12.5px; letter-spacing: 1px; font-weight: 800; }
+  .icard-desc { font-size: 12.5px; color: var(--text-sub); line-height: 1.55; flex: 1; }
+  .icard-stat { font-size: 12.5px; color: var(--cyan); font-weight: 700; }
   .icard-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 4px; }
 
   /* 岐路・ドラマ選択モーダル */
@@ -512,7 +512,7 @@
   #narrText { font-size: 0.82rem !important; }
 }
 </style>
-<script src="assets/diag-overlay.js?v=4.71"></script>
+<script src="assets/diag-overlay.js?v=4.72"></script>
 </head>
 <body>
 
@@ -602,7 +602,7 @@
     <div id="continueHint" style="display:none">「つづきから遊ぶ」は、いま選んでいるモード（✓ 選択中）の続きを再開します。セーブは自動で残ります。</div>
     <!-- v4.70: タイトル画面下部のフッター行と描画チップの文字を 11.5px→12.5px に（J-2 と同じ水準。v4.69 設計書の次回候補）。色・配置・改行位置は不変。パネルはスクロールできるため、行数が増えても表示は欠けない -->
     <div style="margin-top:16px;font-size:12.5px;color:#7e88ab;">
-      Complete Master Edition v4.71【WebGL版・新エンジン】｜ 全5エリア＋天空の神域 ｜ 全11コース3D決戦 ｜ 全11枠ギア80種 ｜ 四神波動MAX ｜ 5モード高速移動搭載
+      Complete Master Edition v4.72【WebGL版・新エンジン】｜ 全5エリア＋天空の神域 ｜ 全11コース3D決戦 ｜ 全11枠ギア80種 ｜ 四神波動MAX ｜ 5モード高速移動搭載
     </div>
     <div id="engineChip" style="margin-top:8px;font-size:12.5px;color:#ffd875;font-weight:700;">描画: 確認中…（ワールドに入ると実際に描いている方式が表示されます）</div>
   </div>
@@ -3341,7 +3341,7 @@ function renderModalBody(){
           "<div class='icard'>" +
             "<div class='icard-top'><span class='icard-name'>📰 聖地ゴルフ新聞（パリの宮廷噂欄）</span><span class='tier-stars'>HINT " + (S.paris.hintsRead||1) + "/3</span></div>" +
             "<div class='icard-desc'>ベルサイユ『運命の間』に降臨している伝説についての目撃情報：（19番ホールの予想ビンゴに使えます）<ul style='padding-left:18px;margin-top:6px;'>" + hintsHtml + "</ul>" +
-            ((S.paris.hintsRead < 3) ? "<div style='font-size:11px;color:#8fa0c8;margin-top:4px;'>※パリの好敵手（ライバル）を解放すると決定的な第3ヒントが判明します。</div>" : "") +
+            ((S.paris.hintsRead < 3) ? "<div style='font-size:12.5px;color:#8fa0c8;margin-top:4px;'>※パリの好敵手（ライバル）を解放すると決定的な第3ヒントが判明します。</div>" : "") +
             "</div>" +
           "</div>" +
           "<div class='icard'>" +
@@ -3419,7 +3419,7 @@ function renderModalBody(){
         "<div class='icard-desc'>" + escHtml(g.desc) + "</div>" +
         "<div class='icard-foot'><span style='font-weight:800;color:var(--gold);'>¥" + g.price.toLocaleString() + (slotKey==="ball"?" / 12球":"") + "</span>";
       if(locked){
-        h += "<span style='font-size:11px;color:#8892b0;'>次エリア以降入荷</span>";
+        h += "<span style='font-size:12.5px;color:#8892b0;'>次エリア以降入荷</span>";
       } else if(slotKey === "ball"){
         h += "<button class='tbtn primary' data-buyball='" + g.id + "'>🛍 1ダース購入(+12球)</button>";
       } else if(owned){
@@ -3490,10 +3490,10 @@ function renderModalBody(){
         var eqG = gearById(S.equipped[sl.key]);
         var cls = eqG.mythic === "three" ? "mythic" : (eqG.mythic === "olympus" ? "olympus" : "");
         htmlS += "<div class='icard " + cls + "'>" +
-          "<div class='icard-top'><span style='font-size:11.5px;color:var(--gold);font-weight:700;'>" + sl.label + "</span><span class='tier-stars'>" + tierStars(eqG.tier) + "</span></div>" +
+          "<div class='icard-top'><span style='font-size:12.5px;color:var(--gold);font-weight:700;'>" + sl.label + "</span><span class='tier-stars'>" + tierStars(eqG.tier) + "</span></div>" +
           "<div class='icard-name'>" + escHtml(eqG.name) + "</div>" +
           "<div class='icard-stat'>" + gearStatLine(eqG) + "</div>" +
-          "<div class='icard-foot'><span style='font-size:10.5px;color:var(--text-sub);'>" + sl.role + "</span>" +
+          "<div class='icard-foot'><span style='font-size:12.5px;color:var(--text-sub);'>" + sl.role + "</span>" +
           "<button class='tbtn' data-jumpslot='" + sl.key + "'>変更</button></div></div>";
       });
       htmlS += "</div>";
@@ -3554,7 +3554,7 @@ function renderModalBody(){
             return "<div class='icard' style='padding:10px 12px;'>" +
               "<div class='icard-top'><span class='icard-name' style='font-size:12.5px;color:hsl(" + td.hue + ",85%,75%)'>#" + td.no + " " + td.name + "</span><b style='font-size:12px;'>" + v + "%</b></div>" +
               "<div style='height:5px;background:rgba(255,255,255,0.08);border-radius:4px;overflow:hidden;'><div style='height:100%;width:" + v + "%;background:hsl(" + td.hue + ",85%,62%);'></div></div>" +
-              "<div style='font-size:10.5px;color:var(--text-sub);'>" + escHtml(td.desc) + "</div></div>";
+              "<div style='font-size:12.5px;color:var(--text-sub);'>" + escHtml(td.desc) + "</div></div>";
           }).join("") +
         "</div>";
 
@@ -3643,7 +3643,7 @@ function renderModalBody(){
           "<div class='icard-stat'>" + p.nat + " ｜ " + escHtml(p.courtTheme) + "</div>" +
           "<div class='icard-desc'>" + escHtml(p.lore) + "</div>" +
           "<div class='icard-foot'><span>抽選遭遇: " + (META.parisHistory[p.id]||0) + "回</span>" +
-          (canPrimeDuel ? "<button class='tbtn primary' data-primeduel='" + p.id + "'>⛳ ★全盛期と指名対戦</button>" : "<span style='font-size:11px;color:#8892b0;'>パリ制覇後、指名対戦解放</span>") +
+          (canPrimeDuel ? "<button class='tbtn primary' data-primeduel='" + p.id + "'>⛳ ★全盛期と指名対戦</button>" : "<span style='font-size:12.5px;color:#8892b0;'>パリ制覇後、指名対戦解放</span>") +
           "</div></div>";
       });
       hP += "</div><h4 style='color:var(--emerald);margin-bottom:8px;'>🌿 各地の残影30名 浄化図鑑</h4><div class='grid-3'>";
@@ -3681,7 +3681,7 @@ function renderModalBody(){
         titlesArr.map(function(t){ return "<span class='area-pill'>" + escHtml(t) + "</span>"; }).join("") +
         "</div></div><div style='display:flex;flex-direction:column;gap:8px;'>";
       (S.diary || []).forEach(function(d){
-        hD += "<div class='icard' style='padding:10px 14px;'><div style='font-size:11px;color:var(--gold);'>[" + escHtml(d.time) + " ｜ " + escHtml(d.areaName) + "]</div>" +
+        hD += "<div class='icard' style='padding:10px 14px;'><div style='font-size:12.5px;color:var(--gold);'>[" + escHtml(d.time) + " ｜ " + escHtml(d.areaName) + "]</div>" +
               "<div style='font-size:13px;color:#eef1fa;margin-top:2px;'>" + escHtml(d.text) + "</div></div>";
       });
       hD += "</div>";
