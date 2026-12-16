@@ -1161,8 +1161,12 @@ if(isFinite(px) && isFinite(pz) && Math.abs(px) <= 600 && Math.abs(pz) <= 600){ 
       if (FLICKER_LIGHTS.length) {
         (function flick() {
           /* v4.9: pause 中は明滅ライトの演算を止める。v4.71: 非表示中（タブ切替・対戦中）も止める。
-             明滅は performance.now() の絶対時刻で決まるため、復帰時の見た目は従来と同一。 */
-          if ((typeof STATE !== "undefined" && STATE.paused) || document.hidden) { if (document.hidden) { try { var _D71 = window.__GOAT_DIAG__; if (_D71) { _D71.hiddenSkip = _D71.hiddenSkip || {}; _D71.hiddenSkip.flick = (_D71.hiddenSkip.flick || 0) + 1; } } catch (e) {} } requestAnimationFrame(flick); return; }
+             明滅は performance.now() の絶対時刻で決まるため、復帰時の見た目は従来と同一。
+             v4.75: pause／非表示中は毎フレーム起きて確認するのをやめ、0.5秒ごとの確認に落とす
+             （対戦中はワールドが裏で一時停止したままのため、従来は空起床が続いていた。
+             v4.73 のタイトル背景と同型。復帰は最大0.5秒で検知し、明滅は絶対時刻で決まるため
+             見た目は同一）。 */
+          if ((typeof STATE !== "undefined" && STATE.paused) || document.hidden) { if (document.hidden) { try { var _D71 = window.__GOAT_DIAG__; if (_D71) { _D71.hiddenSkip = _D71.hiddenSkip || {}; _D71.hiddenSkip.flick = (_D71.hiddenSkip.flick || 0) + 1; } } catch (e) {} } setTimeout(function () { requestAnimationFrame(flick); }, 500); return; }
           var t = performance.now() / 1000;
           FLICKER_LIGHTS.forEach(function (f) { f.l.intensity = f.base * Math.PI * (0.82 + 0.28 * Math.sin(t * 11 + f.seed) * Math.sin(t * 5.3 + f.seed * 2)); });
           requestAnimationFrame(flick);
@@ -3331,8 +3335,11 @@ if(isFinite(px) && isFinite(pz) && Math.abs(px) <= 600 && Math.abs(pz) <= 600){ 
       var t0 = performance.now();
       function fr(now) {
         /* v4.9: pause 中はゴルファーリグの演算を止める。v4.71: 非表示中も止める（呼吸は絶対時刻・姿勢は腕角度から
-           復帰フレームで再計算されるため、復帰時の見た目は従来と同一）。 */
-        if ((typeof STATE !== "undefined" && STATE.paused) || document.hidden) { if (document.hidden) { try { var _D71 = window.__GOAT_DIAG__; if (_D71) { _D71.hiddenSkip = _D71.hiddenSkip || {}; _D71.hiddenSkip.rig = (_D71.hiddenSkip.rig || 0) + 1; } } catch (e) {} } requestAnimationFrame(fr); return; }
+           復帰フレームで再計算されるため、復帰時の見た目は従来と同一）。
+           v4.75: pause／非表示中は毎フレーム起きて確認するのをやめ、0.5秒ごとの確認に落とす
+           （明滅ライト flick と同型。復帰は最大0.5秒で検知し、呼吸・姿勢は絶対時刻と腕角度から
+           再計算されるため見た目は同一）。 */
+        if ((typeof STATE !== "undefined" && STATE.paused) || document.hidden) { if (document.hidden) { try { var _D71 = window.__GOAT_DIAG__; if (_D71) { _D71.hiddenSkip = _D71.hiddenSkip || {}; _D71.hiddenSkip.rig = (_D71.hiddenSkip.rig || 0) + 1; } } catch (e) {} } setTimeout(function () { requestAnimationFrame(fr); }, 500); return; }
         var t = (now - t0) / 1000;
         for (var i = 0; i < GOLFER_RIGS.length; i++) {
           var R = GOLFER_RIGS[i];
