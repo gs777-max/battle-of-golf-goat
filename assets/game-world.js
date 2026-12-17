@@ -4703,8 +4703,56 @@ scene.remove(m.mesh);
     var clock = new THREE.Clock();
     var elapsed = 0;
 
+    /* v4.77: pause 中（対戦中・パネル表示中）・非表示中はメインループも
+       毎フレーム空起床せず、0.5秒ごとの確認（polling）に落とす
+       （v4.71/v4.73/v4.75 と同型。対戦中ずっとワールド側が60回/秒起きて
+       「一時停止中か」だけ確認していた無駄を省く。描画・数値・ロジックは不変）。
+       再開は待たせない: STATE.paused が false になった瞬間（対戦復帰の
+       goat:resume でも、パネルを閉じる内部の代入でも）と、タブが表示に
+       戻った瞬間（visibilitychange）に、確認タイマを破棄して即フレームを
+       予約する。起床時に clock の経過を捨てるため、復帰フレームの dt が
+       跳ねることもない。__worldAnimatePolls は検証用の確認回数カウンタ。 */
+    var _animatePollTimer = null;
+    function _scheduleAnimate() {
+      if (STATE.paused || document.hidden) {
+        if (_animatePollTimer === null) {
+          _animatePollTimer = setTimeout(function () {
+            _animatePollTimer = null;
+            window.__worldAnimatePolls = (window.__worldAnimatePolls || 0) + 1;
+            requestAnimationFrame(animate);
+          }, 500);
+        }
+      } else {
+        requestAnimationFrame(animate);
+      }
+    }
+    function _wakeAnimate() {
+      if (_animatePollTimer !== null) {
+        clearTimeout(_animatePollTimer);
+        _animatePollTimer = null;
+        try { clock.getDelta(); } catch (e) {}
+        requestAnimationFrame(animate);
+      }
+    }
+    (function () {
+      var _pausedVal = !!STATE.paused;
+      Object.defineProperty(STATE, "paused", {
+        enumerable: true,
+        configurable: true,
+        get: function () { return _pausedVal; },
+        set: function (v) {
+          var was = _pausedVal;
+          _pausedVal = !!v;
+          if (was && !_pausedVal) _wakeAnimate();
+        }
+      });
+      document.addEventListener("visibilitychange", function () {
+        if (!document.hidden) _wakeAnimate();
+      });
+    })();
+
     function animate() {
-      requestAnimationFrame(animate);
+      _scheduleAnimate();
       try{ /* v4.10 A2: フレーム本体を包み失敗を記録するだけ。例外時は従来どおり後続を実行せず抜ける（RAFは冒頭で予約済みのため継続する） */
       var dt = Math.min(0.05, clock.getDelta());
       if (STATE.paused || document.hidden) {
