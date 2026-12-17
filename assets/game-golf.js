@@ -4567,8 +4567,23 @@ const bCntGreen=Math.min(bunkerCount,5);
   /* アドレス中のワッグル＆呼吸（スイング中は干渉しない） */
   _startPlayerIdle(){
     if(this._idleOn) return; this._idleOn=true;
+    /* v4.78: 非表示中は待機モーションのループも毎フレーム空起床せず、
+       0.5秒ごとの確認（polling）に落とす（v4.77 ワールド本体と同型。
+       表示に戻った瞬間に visibilitychange で即起床する。モーション自体は不変）。
+       __golfIdlePolls は検証用の確認回数カウンタ。 */
+    let _idlePollTimer=null;
+    const _scheduleIdle=()=>{
+      if(document.hidden){
+        if(_idlePollTimer===null){
+          _idlePollTimer=setTimeout(()=>{ _idlePollTimer=null; window.__golfIdlePolls=(window.__golfIdlePolls||0)+1; requestAnimationFrame(loop); },500);
+        }
+      }else{ requestAnimationFrame(loop); }
+    };
+    document.addEventListener("visibilitychange",()=>{
+      if(!document.hidden && _idlePollTimer!==null){ clearTimeout(_idlePollTimer); _idlePollTimer=null; requestAnimationFrame(loop); }
+    });
     const loop=()=>{
-      requestAnimationFrame(loop);
+      _scheduleIdle();
       if(document.hidden) return; /* v4.14: 非表示中は待機モーションの更新も止める */
       if(this._swinging||!this.playerJoints||!this.playerMesh||!this.playerMesh.parent) return;
       const J=this.playerJoints, t=performance.now()/1000;
@@ -4741,8 +4756,23 @@ put('earL', J.head, true); put('earR', J.head, true); put('nose', J.head, true);
       if(!H._envTick){
         H._envTick = true;
         let last = performance.now();
+        /* v4.78: 非表示中は水面・雲のループも毎フレーム空起床せず、
+           0.5秒ごとの確認に落とす（表示で即起床。dt は従来どおり
+           0.05秒で頭打ちのため復帰時に水面・雲が跳ねることはない）。
+           __golfEnvPolls は検証用の確認回数カウンタ。 */
+        let _envPollTimer = null;
+        const _scheduleEnv = () => {
+          if(document.hidden){
+            if(_envPollTimer === null){
+              _envPollTimer = setTimeout(() => { _envPollTimer = null; window.__golfEnvPolls = (window.__golfEnvPolls || 0) + 1; requestAnimationFrame(tick); }, 500);
+            }
+          }else{ requestAnimationFrame(tick); }
+        };
+        document.addEventListener("visibilitychange", () => {
+          if(!document.hidden && _envPollTimer !== null){ clearTimeout(_envPollTimer); _envPollTimer = null; last = performance.now(); requestAnimationFrame(tick); }
+        });
         const tick = () => {
-          requestAnimationFrame(tick);
+          _scheduleEnv();
           const now = performance.now(); const dt = Math.min(0.05, (now - last) / 1000); last = now;
           if(document.hidden) return; /* v4.14: 非表示中は水面・雲のアニメーションを止める */
           try{
@@ -6867,8 +6897,26 @@ put('earL', J.head, true); put('earR', J.head, true); put('nose', J.head, true);
     const _gyFn=(x,z)=>this.getGY(x,z);
     const _surfFn=(x,z)=>this.getSurf(x,z);
     let _ctxCheckFrame = 0; /* v4.10 A1: コンテキストロスト実体チェックの間引き用カウンタ（120フレームに1回） */
+    /* v4.78: 非表示中（別タブ・ワールド表示中の先読み）はゴルフ本体ループも
+       毎フレーム空起床せず、0.5秒ごとの確認（polling）に落とす
+       （v4.77 ワールド本体と同型。描画・物理・数値は不変で、非表示中は
+       従来どおり何も進まない）。表示に戻った瞬間に visibilitychange で
+       確認タイマを破棄して即フレームを予約し、起床時に clock の経過を
+       捨てるため復帰フレームの dt は跳ねない。
+       __golfLoopPolls は検証用の確認回数カウンタ。 */
+    let _golfPollTimer=null;
+    const _scheduleGolfLoop=()=>{
+      if(document.hidden){
+        if(_golfPollTimer===null){
+          _golfPollTimer=setTimeout(()=>{ _golfPollTimer=null; window.__golfLoopPolls=(window.__golfLoopPolls||0)+1; requestAnimationFrame(loop); },500);
+        }
+      }else{ requestAnimationFrame(loop); }
+    };
+    document.addEventListener("visibilitychange",()=>{
+      if(!document.hidden && _golfPollTimer!==null){ clearTimeout(_golfPollTimer); _golfPollTimer=null; try{ this.clock.getDelta(); }catch(e){} requestAnimationFrame(loop); }
+    });
     const loop=()=>{
-      requestAnimationFrame(loop);
+      _scheduleGolfLoop();
       try{
         const dt=Math.min(this.clock.getDelta(),0.05);
         if(document.hidden){ return; } /* v4.14: 非表示iframeの描画・物理演算を止める（ワールド側と同型。ワールド表示中のゴルフ先読みフレームがCPU/GPUを消費し続けていた）。getDeltaは上で消費済みのため復帰時のdt跳ねはない */
@@ -8554,8 +8602,24 @@ document.addEventListener('DOMContentLoaded', function () {
     var basePR = g.renderer.getPixelRatio ? g.renderer.getPixelRatio() : 1;
     var curPR = basePR;
     var frames = 0, lastT = performance.now(), lowStreak = 0, highStreak = 0;
+    /* v4.78: 非表示中は適応解像度の計測ループも毎フレーム空起床せず、
+       0.5秒ごとの確認に落とす。確認のたびに計測窓（frames/lastT）を
+       リセットするため、非表示中の低い起床回数を「遅い端末」と誤判定して
+       解像度を下げることはない（表示中の計測・判定は従来どおり）。
+       __golfFpsPolls は検証用の確認回数カウンタ。 */
+    var _fpsPollTimer = null;
+    function _scheduleFpsLoop(){
+      if(document.hidden){
+        if(_fpsPollTimer === null){
+          _fpsPollTimer = setTimeout(function(){ _fpsPollTimer = null; window.__golfFpsPolls = (window.__golfFpsPolls || 0) + 1; frames = 0; lastT = performance.now(); requestAnimationFrame(loop); }, 500);
+        }
+      }else{ requestAnimationFrame(loop); }
+    }
+    document.addEventListener("visibilitychange", function(){
+      if(!document.hidden && _fpsPollTimer !== null){ clearTimeout(_fpsPollTimer); _fpsPollTimer = null; frames = 0; lastT = performance.now(); requestAnimationFrame(loop); }
+    });
     function loop(){
-      requestAnimationFrame(loop);
+      _scheduleFpsLoop();
       frames++;
       var now = performance.now();
       if(now - lastT >= 2000){
