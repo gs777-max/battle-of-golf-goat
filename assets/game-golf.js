@@ -6754,6 +6754,9 @@ put('earL', J.head, true); put('earR', J.head, true); put('nose', J.head, true);
   // ===== 紙吹雪アニメーション =====
   _startConfetti(){
     if(this._confettiRaf){cancelAnimationFrame(this._confettiRaf);this._confettiRaf=null;} /* v4.6: 二重起動で旧ループが孤児化し続けるのを防ぐ */
+    /* v4.79: 非表示中の確認タイマと再開リスナーも旧分を必ず破棄する（蓄積防止）。 */
+    if(this._confettiPollTimer){clearTimeout(this._confettiPollTimer);this._confettiPollTimer=null;}
+    if(this._confettiVisHandler){document.removeEventListener("visibilitychange",this._confettiVisHandler);this._confettiVisHandler=null;}
     const cv=document.getElementById("confettiCanvas");
     if(!cv)return;
     cv.width=window.innerWidth;cv.height=window.innerHeight;
@@ -6771,9 +6774,24 @@ put('earL', J.head, true); put('earR', J.head, true); put('nose', J.head, true);
       });
     }
     this._confettiRaf=null;
+    this._confettiPollTimer=null;
+    /* v4.79: 非表示中は毎フレーム起きて確認するのをやめ、0.5秒ごとの確認に落とす
+       （v4.78 の常駐ループ4本と同型。表示に戻れば待たせず即再開）。
+       __confettiPolls は検証用の確認回数カウンタ。 */
+    const scheduleConfetti=()=>{
+      if(document.hidden){
+        if(this._confettiPollTimer===null){
+          this._confettiPollTimer=setTimeout(()=>{ this._confettiPollTimer=null; window.__confettiPolls=(window.__confettiPolls||0)+1; this._confettiRaf=requestAnimationFrame(animate); },500);
+        }
+      }else{ this._confettiRaf=requestAnimationFrame(animate); }
+    };
+    this._confettiVisHandler=()=>{
+      if(!document.hidden && this._confettiPollTimer!==null){ clearTimeout(this._confettiPollTimer); this._confettiPollTimer=null; this._confettiRaf=requestAnimationFrame(animate); }
+    };
+    document.addEventListener("visibilitychange",this._confettiVisHandler);
     const animate=()=>{
       /* v4.71: 非表示中は紙吹雪の更新・描画を止める（粒子はその場で止まり、復帰後に続きから降る）。 */
-      if(document.hidden){ try { var _D71 = window.__GOAT_DIAG__; if (_D71) { _D71.hiddenSkip = _D71.hiddenSkip || {}; _D71.hiddenSkip.confetti = (_D71.hiddenSkip.confetti || 0) + 1; } } catch (e) {} this._confettiRaf=requestAnimationFrame(animate); return; }
+      if(document.hidden){ try { var _D71 = window.__GOAT_DIAG__; if (_D71) { _D71.hiddenSkip = _D71.hiddenSkip || {}; _D71.hiddenSkip.confetti = (_D71.hiddenSkip.confetti || 0) + 1; } } catch (e) {} scheduleConfetti(); return; }
       ctx.clearRect(0,0,cv.width,cv.height);
       particles.forEach(p=>{
         p.x+=p.vx;p.y+=p.vy;p.rot+=p.rv;
@@ -6783,13 +6801,16 @@ put('earL', J.head, true); put('earR', J.head, true); put('nose', J.head, true);
         ctx.fillRect(-p.w/2,-p.h/2,p.w,p.h);
         ctx.restore();
       });
-      this._confettiRaf=requestAnimationFrame(animate);
+      scheduleConfetti();
     };
     animate();
   }
 
   _stopConfetti(){
     if(this._confettiRaf){cancelAnimationFrame(this._confettiRaf);this._confettiRaf=null;}
+    /* v4.79: 停止時は確認タイマと再開リスナーも破棄し、非表示中に止めても復帰で蘇らない。 */
+    if(this._confettiPollTimer){clearTimeout(this._confettiPollTimer);this._confettiPollTimer=null;}
+    if(this._confettiVisHandler){document.removeEventListener("visibilitychange",this._confettiVisHandler);this._confettiVisHandler=null;}
     const cv=document.getElementById("confettiCanvas");
     if(cv)cv.getContext("2d").clearRect(0,0,cv.width,cv.height);
   }
@@ -7692,7 +7713,19 @@ document.addEventListener('DOMContentLoaded', function () {
     }
   }
 
-  setInterval(function(){ if(B.started && !document.hidden) updateBattleHUD(performance.now()); }, 75); /* v4.14: 非表示中はHUD更新を止める */
+  /* v4.79: 対戦HUDの炎・糸アニメーション更新は対戦中だけ75ms間隔が要る。
+     対戦開始前・終了後と非表示中は0.5秒ごとの確認に落とし、常駐タイマの
+     空起床（従来は常時13回/秒）を減らす。対戦中の更新間隔・描画は従来どおり。
+     __battleHudPolls は検証用の確認回数カウンタ。 */
+  (function(){
+    function hudTick(){
+      var active = B.started && !document.hidden;
+      if(active){ updateBattleHUD(performance.now()); }
+      else { window.__battleHudPolls = (window.__battleHudPolls || 0) + 1; }
+      setTimeout(hudTick, active ? 75 : 500);
+    }
+    setTimeout(hudTick, 75);
+  })();
 
   /* 敵ゴースト初期化＆プレイヤーの1打ごとのリアルタイム進行シミュレーション */
   function resetGhostForHole(){
@@ -8512,6 +8545,20 @@ document.addEventListener('DOMContentLoaded', function () {
        そこでホール開始の約2.4秒だけ、同じ3Dシーンを「プレイヤーを横前方から見るカメラ」で右端の小窓に描画する。
        レイアウト寸法は変えず、操作を始めたら即座に消える。 */
     var pipUntil = 0, pipLabel = null, pipRunning = false;
+    /* v4.79: 非表示中は小窓ループも毎フレーム起きず、0.5秒ごとの確認に落とす
+       （期限切れの判定は確認のたびに行うため、ラベルは従来どおり期限で消える。
+       表示に戻れば待たせず即再開）。__pipPolls は検証用の確認回数カウンタ。 */
+    var pipPollTimer = null;
+    function schedulePip(){
+      if(document.hidden){
+        if(pipPollTimer === null){
+          pipPollTimer = setTimeout(function(){ pipPollTimer = null; window.__pipPolls = (window.__pipPolls || 0) + 1; requestAnimationFrame(pipLoop); }, 500);
+        }
+      }else{ requestAnimationFrame(pipLoop); }
+    }
+    document.addEventListener("visibilitychange", function(){
+      if(!document.hidden && pipPollTimer !== null){ clearTimeout(pipPollTimer); pipPollTimer = null; requestAnimationFrame(pipLoop); }
+    });
     /* v4.45: ラベルの表示位置を決める式（pipLoop 内と同一）。startPip でも呼ぶことで、ループの初回フレームが来る前に左上に表示されるのを防ぐ。 */
     function positionPipLabel(){
       if(!pipLabel) return;
@@ -8536,7 +8583,7 @@ document.addEventListener('DOMContentLoaded', function () {
       }
       /* v4.45: 生成直後に本来の位置を付け、死んでいるループを再開する（従来は位置なしで左上に残り、ループが再開されなかった）。 */
       positionPipLabel();
-      if(!pipRunning){ pipRunning = true; requestAnimationFrame(pipLoop); }
+      if(!pipRunning){ pipRunning = true; schedulePip(); }
     }
     if(typeof g.loadHole === "function" && !g.__v41CamHooked){
       g.__v41CamHooked = true;
@@ -8561,8 +8608,8 @@ document.addEventListener('DOMContentLoaded', function () {
         return;
       }
       /* v4.71: 非表示中は小窓の第2描画を止める（期限切れ判定は上にあるため、ラベルは従来どおり期限で消える）。 */
-      if(document.hidden){ try { var _D71 = window.__GOAT_DIAG__; if (_D71) { _D71.hiddenSkip = _D71.hiddenSkip || {}; _D71.hiddenSkip.pip = (_D71.hiddenSkip.pip || 0) + 1; } } catch (e) {} requestAnimationFrame(pipLoop); return; }
-      if(!g.playerMesh || !g.pinPos){ requestAnimationFrame(pipLoop); return; }
+      if(document.hidden){ try { var _D71 = window.__GOAT_DIAG__; if (_D71) { _D71.hiddenSkip = _D71.hiddenSkip || {}; _D71.hiddenSkip.pip = (_D71.hiddenSkip.pip || 0) + 1; } } catch (e) {} schedulePip(); return; }
+      if(!g.playerMesh || !g.pinPos){ schedulePip(); return; }
       var W = window.innerWidth, H = window.innerHeight;
       var S = W < 820 ? 148 : 272;
       var x = W - S - 12, yB = Math.round(H * 0.30);
@@ -8592,11 +8639,11 @@ document.addEventListener('DOMContentLoaded', function () {
         r.setViewport(0, 0, W, H);
         r.autoClear = prevAuto;
       } catch(e){}
-      requestAnimationFrame(pipLoop);
+      schedulePip();
     }
     /* v4.45: 初回フレームで pipUntil=0 のため即終了するが、pipRunning が false になるので startPip が再開できる。 */
     pipRunning = true;
-    requestAnimationFrame(pipLoop);
+    schedulePip();
 
     /* ---- 項目15: 実測フレームレートに応じた適応的解像度（重い端末でのみ自動で軽くし、滑らかさを取り戻す） ---- */
     var basePR = g.renderer.getPixelRatio ? g.renderer.getPixelRatio() : 1;
