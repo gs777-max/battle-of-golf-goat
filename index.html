@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes"> <!-- v4.63 J-3: ホーム画面追加時の全画面表示（golf.html と同一） -->
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7' fill='%23ffd059'/%3E%3Ccircle cx='8' cy='8' r='7' fill='none' stroke='%23a67c00' stroke-width='1'/%3E%3C/svg%3E"> <!-- v4.36 A-2: favicon 404 解消（data-URI） -->
-<title>BATTLE OF GOLF - GOAT | WebGL版（v4.80）</title>
+<title>BATTLE OF GOLF - GOAT | WebGL版（v4.81）</title>
 <!-- v4.50 A-2: cdnjs への preconnect を削除（サイト内のどこからも cdnjs を読んでいないため。archive.org・Google Fonts の preconnect は使用中のため残す） -->
 <!-- v4.52 C-1: fonts.googleapis.com への dns-prefetch を削除（29行目の preconnect が DNS 解決を含むため重複。フォントの読み込み経路は不変） -->
 <link rel="preconnect" href="https://archive.org">
@@ -513,7 +513,7 @@
   #narrText { font-size: 0.82rem !important; }
 }
 </style>
-<script src="assets/diag-overlay.js?v=4.80"></script>
+<script src="assets/diag-overlay.js?v=4.81"></script>
 </head>
 <body>
 
@@ -603,7 +603,7 @@
     <div id="continueHint" style="display:none">「つづきから遊ぶ」は、いま選んでいるモード（✓ 選択中）の続きを再開します。セーブは自動で残ります。</div>
     <!-- v4.70: タイトル画面下部のフッター行と描画チップの文字を 11.5px→12.5px に（J-2 と同じ水準。v4.69 設計書の次回候補）。色・配置・改行位置は不変。パネルはスクロールできるため、行数が増えても表示は欠けない -->
     <div style="margin-top:16px;font-size:12.5px;color:#7e88ab;">
-      Complete Master Edition v4.80【WebGL版・新エンジン】｜ 全5エリア＋天空の神域 ｜ 全11コース3D決戦 ｜ 全11枠ギア80種 ｜ 四神波動MAX ｜ 5モード高速移動搭載
+      Complete Master Edition v4.81【WebGL版・新エンジン】｜ 全5エリア＋天空の神域 ｜ 全11コース3D決戦 ｜ 全11枠ギア80種 ｜ 四神波動MAX ｜ 5モード高速移動搭載
     </div>
     <div id="engineChip" style="margin-top:8px;font-size:12.5px;color:#ffd875;font-weight:700;">描画: 確認中…（ワールドに入ると実際に描いている方式が表示されます）</div>
   </div>
@@ -1473,7 +1473,10 @@ var SOUND = (function(){
   var STREAM_VOL = 0.52;
   function streamFadeTo(target, ms){
     if(!streamEl) return;
-    if(streamFadeTimer) clearInterval(streamFadeTimer);
+    if(streamFadeTimer){ clearInterval(streamFadeTimer); streamFadeTimer = null; }
+    /* v4.81: 非表示中はフェード用タイマーを回さず目標音量を即時設定する
+       （表示復帰時に applyLevels が改めてフェードする） */
+    if(document.hidden){ try { streamEl.volume = Math.max(0, Math.min(1, target)); } catch(e){} return; }
     var from = streamEl.volume, diff = target - from, t0 = Date.now(), dur = Math.max(60, ms || 500);
     streamFadeTimer = setInterval(function(){
       var k = Math.min(1, (Date.now() - t0) / dur);
@@ -1610,7 +1613,8 @@ var SOUND = (function(){
   }
 
   function tickBGM(){
-    if(!enabled || !ctx) return;
+    window.__bgmTicks = (window.__bgmTicks || 0) + 1; /* v4.81: 検証用の起床回数カウンタ */
+    if(!enabled || !ctx || document.hidden) return;
     var th = THEMES[currentTheme] || THEMES.title;
     var sc = th.scale;
     var bar = Math.floor(step / 4) % th.prog.length;
@@ -1635,15 +1639,49 @@ var SOUND = (function(){
     step++;
   }
 
+  /* v4.81: BGM の常駐タイマーは「音ONかつ画面表示中」の間だけ回す。
+     従来は音OFF中も、タブが裏にある間も約0.25〜0.4秒ごとに起き続け、
+     非表示中は聞こえないシンセ音（オシレーター）を生成し続けていた。
+     停止中はタイマー自体を破棄し、表示復帰・音ONで即座に再開する。
+     曲・テンポ・音量・ステップの進み方は従来どおり（停止中は進まない）。 */
+  function startBgmTimer(){
+    if(timerId || !enabled || document.hidden || !currentTheme) return;
+    var th = THEMES[currentTheme] || THEMES.title;
+    var interval = Math.round((60 / th.bpm) * 1000 * 0.5);
+    timerId = setInterval(tickBGM, interval);
+  }
+  function stopBgmTimer(){
+    if(timerId){ clearInterval(timerId); timerId = null; }
+  }
+  function resumeStream(){
+    if(!enabled || document.hidden || !currentTheme) return;
+    if(streamEl && streamTheme === currentTheme && streamEl.src){
+      /* 同じ曲の一時停止からの復帰は src を差し替えず続きから再生する */
+      try { var p = streamEl.play(); if(p && p.catch) p.catch(function(){}); } catch(e){}
+      applyLevels();
+    } else {
+      startStream(currentTheme);
+    }
+  }
+  document.addEventListener("visibilitychange", function(){
+    if(document.hidden){
+      stopBgmTimer();
+      if(streamFadeTimer){ clearInterval(streamFadeTimer); streamFadeTimer = null; }
+      if(streamEl && !streamEl.paused){ try { streamEl.pause(); } catch(e){} }
+    } else {
+      startBgmTimer();
+      resumeStream();
+    }
+  });
+
   function setBGM(theme){
     if(currentTheme === theme && timerId) return;
+    var themeChanged = (currentTheme !== theme);
     currentTheme = theme;
-    if(timerId){ clearInterval(timerId); timerId = null; }
-    var th = THEMES[theme] || THEMES.title;
-    var interval = Math.round((60 / th.bpm) * 1000 * 0.5);
-    step = 0;
-    timerId = setInterval(tickBGM, interval);
-    startStream(theme);
+    stopBgmTimer();
+    if(themeChanged) step = 0;
+    startBgmTimer();
+    if(!document.hidden){ if(themeChanged) startStream(theme); else resumeStream(); }
   }
 
   function duck(isDucked){
@@ -1683,7 +1721,9 @@ var SOUND = (function(){
       master.gain.setValueAtTime(enabled ? 0.85 : 0.0, ctx.currentTime);
     }
     if(!enabled && window.speechSynthesis) window.speechSynthesis.cancel();
-    if(streamEl){ if(enabled){ if(streamTheme) startStream(streamTheme); } else { try { streamEl.pause(); } catch(e){} } }
+    /* v4.81: 音OFFでは BGM タイマー自体を止め、音ONで即再開する */
+    if(enabled){ startBgmTimer(); resumeStream(); }
+    else { stopBgmTimer(); if(streamEl){ try { streamEl.pause(); } catch(e){} } }
     return enabled;
   }
 
