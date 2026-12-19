@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes"> <!-- v4.63 J-3: ホーム画面追加時の全画面表示（golf.html と同一） -->
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7' fill='%23ffd059'/%3E%3Ccircle cx='8' cy='8' r='7' fill='none' stroke='%23a67c00' stroke-width='1'/%3E%3C/svg%3E"> <!-- v4.36 A-2: favicon 404 解消（data-URI） -->
-<title>BATTLE OF GOLF - GOAT | WebGL版（v4.81）</title>
+<title>BATTLE OF GOLF - GOAT | WebGL版（v4.82）</title>
 <!-- v4.50 A-2: cdnjs への preconnect を削除（サイト内のどこからも cdnjs を読んでいないため。archive.org・Google Fonts の preconnect は使用中のため残す） -->
 <!-- v4.52 C-1: fonts.googleapis.com への dns-prefetch を削除（29行目の preconnect が DNS 解決を含むため重複。フォントの読み込み経路は不変） -->
 <link rel="preconnect" href="https://archive.org">
@@ -513,7 +513,7 @@
   #narrText { font-size: 0.82rem !important; }
 }
 </style>
-<script src="assets/diag-overlay.js?v=4.81"></script>
+<script src="assets/diag-overlay.js?v=4.82"></script>
 </head>
 <body>
 
@@ -603,7 +603,7 @@
     <div id="continueHint" style="display:none">「つづきから遊ぶ」は、いま選んでいるモード（✓ 選択中）の続きを再開します。セーブは自動で残ります。</div>
     <!-- v4.70: タイトル画面下部のフッター行と描画チップの文字を 11.5px→12.5px に（J-2 と同じ水準。v4.69 設計書の次回候補）。色・配置・改行位置は不変。パネルはスクロールできるため、行数が増えても表示は欠けない -->
     <div style="margin-top:16px;font-size:12.5px;color:#7e88ab;">
-      Complete Master Edition v4.81【WebGL版・新エンジン】｜ 全5エリア＋天空の神域 ｜ 全11コース3D決戦 ｜ 全11枠ギア80種 ｜ 四神波動MAX ｜ 5モード高速移動搭載
+      Complete Master Edition v4.82【WebGL版・新エンジン】｜ 全5エリア＋天空の神域 ｜ 全11コース3D決戦 ｜ 全11枠ギア80種 ｜ 四神波動MAX ｜ 5モード高速移動搭載
     </div>
     <div id="engineChip" style="margin-top:8px;font-size:12.5px;color:#ffd875;font-weight:700;">描画: 確認中…（ワールドに入ると実際に描いている方式が表示されます）</div>
   </div>
@@ -679,10 +679,10 @@
       <div style="font-size:14px;font-weight:900;color:var(--gold-bright);">STEP 1 ― ホール数を選ぶ</div>
       <div class="free-chips" id="freeSegChips" style="margin-top:9px;"></div>
       <div id="freeStartRow" style="display:none;margin-top:10px;">
-        <span style="font-size:12.5px;font-weight:900;color:var(--cyan);">開始ホール：</span>
+        <span style="font-size:13.5px;font-weight:900;color:var(--cyan);">開始ホール：</span><!-- v4.82: フリーラウンド設定の小文字を 12.5px→13.5px に -->
         <span class="free-chips" id="freeStartChips" style="display:inline-flex;vertical-align:middle"></span>
-        <!-- v4.63 J-2: フリーラウンド設定の開始ホール注記を 11.5px→12.5px に（隣のラベル 12.5px と同一に） -->
-        <span style="font-size:12.5px;color:var(--text-sub)">（選んだホールから連続で回ります）</span>
+        <!-- v4.82: 開始ホール注記を 12.5px→13.5px に（隣のラベルと同一に） -->
+        <span style="font-size:13.5px;color:var(--text-sub)">（選んだホールから連続で回ります）</span>
       </div>
     </div>
     <div style="text-align:left;margin-top:20px;">
@@ -697,8 +697,8 @@
         <div id="freeDiffPdd"></div>
         <div class="pdd-label" style="margin-top:12px;">飛距離クラス（このラウンドだけ変更できます）</div>
         <div id="freeDistPdd"></div>
-        <!-- v4.63 J-2: フリーラウンド設定の補足注記を 11px→12.5px に -->
-        <div style="font-size:12.5px;color:var(--text-sub);margin-top:10px;line-height:1.6;text-align:left;">※TP・賞金・本編の進行には影響しません。ボールは本編と共通で消費します。パワーはラウンド開始時に満タンです。</div>
+        <!-- v4.82: フリーラウンド設定の補足注記を 12.5px→13.5px に -->
+        <div style="font-size:13.5px;color:var(--text-sub);margin-top:10px;line-height:1.6;text-align:left;">※TP・賞金・本編の進行には影響しません。ボールは本編と共通で消費します。パワーはラウンド開始時に満タンです。</div>
       </div>
     </div>
     <div class="action-row">
@@ -714,20 +714,20 @@
   <div class="hero-panel">
     <div class="myth-eyebrow">FREE ROUND ｜ BEST 10 RECORDS</div>
     <div style="font-family:'Noto Serif JP',serif;font-size:26px;font-weight:900;color:var(--gold-bright);">🏆 コース別 ベスト10</div>
-    <div style="color:var(--text-sub);margin-top:6px;font-size:12.5px;line-height:1.8;">コースとホール数を選ぶと、その条件のベスト10が表示されます。記録は端末に自動保存され、画面やブラウザを閉じても残ります。</div>
+    <div style="color:var(--text-sub);margin-top:6px;font-size:13.5px;line-height:1.8;"><!-- v4.82: ベスト10画面の説明文を 12.5px→13.5px に -->コースとホール数を選ぶと、その条件のベスト10が表示されます。記録は端末に自動保存され、画面やブラウザを閉じても残ります。</div>
     <div style="text-align:left;margin-top:16px;">
-      <div style="font-size:12.5px;font-weight:900;color:var(--cyan);">コースを選ぶ</div>
+      <div style="font-size:13.5px;font-weight:900;color:var(--cyan);">コースを選ぶ</div><!-- v4.82: 12.5px→13.5px -->
       <div class="free-chips" id="bestCourseChips" style="margin-top:8px;"></div>
-      <div style="font-size:12.5px;font-weight:900;color:var(--cyan);margin-top:14px;">ホール数を選ぶ</div>
+      <div style="font-size:13.5px;font-weight:900;color:var(--cyan);margin-top:14px;">ホール数を選ぶ</div><!-- v4.82: 12.5px→13.5px -->
       <div class="free-chips" id="bestSegChips" style="margin-top:8px;"></div>
       <div id="bestStartRow" style="display:none;margin-top:10px;">
-        <span style="font-size:12.5px;font-weight:900;color:var(--cyan);">開始ホール：</span>
+        <span style="font-size:13.5px;font-weight:900;color:var(--cyan);">開始ホール：</span><!-- v4.82: 12.5px→13.5px -->
         <span class="free-chips" id="bestStartChips" style="display:inline-flex;vertical-align:middle"></span>
       </div>
     </div>
     <div id="bestTableBox" style="margin-top:16px;overflow-x:auto"></div>
-    <!-- v4.63 J-2: ベスト10画面の同点注記を 11.5px→12.5px に（上の説明文 12.5px と同一に） -->
-    <div style="font-size:12.5px;color:var(--text-sub);line-height:1.8;margin-top:10px;">同スコアの場合は、パット数が少ない方を上位にします。それも同じなら日時の新しい方を上位にします。</div>
+    <!-- v4.82: ベスト10画面の同点注記を 12.5px→13.5px に（上の説明文と同一に） -->
+    <div style="font-size:13.5px;color:var(--text-sub);line-height:1.8;margin-top:10px;">同スコアの場合は、パット数が少ない方を上位にします。それも同じなら日時の新しい方を上位にします。</div>
     <div class="action-row">
       <button class="bigbtn ghost" id="bestBackBtn">← 戻る</button>
       <button class="bigbtn" id="bestPlayBtn" style="background:linear-gradient(135deg,#0e7d8a,#07525e);border-color:var(--cyan);box-shadow:0 6px 24px rgba(60,200,215,.35)">⛳ この条件でラウンドする</button>
@@ -4864,11 +4864,11 @@ function renderCharPortraitSVG(c){
 .free-course{border:1.5px solid rgba(110,125,175,.4);border-radius:14px;padding:12px 14px;background:rgba(16,20,40,.88);cursor:pointer;text-align:left}
 .free-course.sel{border-color:var(--gold);background:rgba(255,200,60,.1);box-shadow:0 0 0 1px var(--gold) inset}
 .free-course .cn{font-weight:900;color:#fff;font-size:14.5px}
-.free-course .cd{font-size:12.5px;color:var(--text-sub);margin-top:4px;line-height:1.6} /* v4.63 J-2: コース説明を 11.5px→12.5px に */
-.free-course .cb{font-size:12.5px;color:var(--cyan);font-weight:800;margin-top:5px} /* v4.63 J-2: ベスト表示を 11px→12.5px に */
+.free-course .cd{font-size:13.5px;color:var(--text-sub);margin-top:4px;line-height:1.6} /* v4.82: コース説明を 12.5px→13.5px に */
+.free-course .cb{font-size:13.5px;color:var(--cyan);font-weight:800;margin-top:5px} /* v4.82: ベスト表示を 12.5px→13.5px に */
 table.free-tbl{width:100%;border-collapse:collapse;font-size:13.5px}
 table.free-tbl th,table.free-tbl td{border:1px solid rgba(140,155,210,.3);padding:8px 6px;text-align:center}
-table.free-tbl th{background:rgba(255,200,60,.1);color:var(--gold-bright);font-weight:900;font-size:12.5px}
+table.free-tbl th{background:rgba(255,200,60,.1);color:var(--gold-bright);font-weight:900;font-size:13.5px} /* v4.82: 表の見出しを 12.5px→13.5px に（本文 13.5px と同一に） */
 table.free-tbl td{color:#dbe2f7;font-weight:700}
 table.free-tbl tr.me td{background:rgba(255,200,60,.16);color:#fff;font-weight:900}
 .free-rankin{margin-top:16px;border:2px solid var(--gold);border-radius:16px;padding:14px 18px;background:linear-gradient(150deg,rgba(58,44,14,.55),rgba(16,20,40,.9))}
