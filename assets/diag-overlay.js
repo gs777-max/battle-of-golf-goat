@@ -39,20 +39,27 @@
   } catch (e) { wasmTest = { state: 'THROW', msg: String((e && e.message) || e).slice(0, 300) }; }
 
   /* --- デコーダ状態遷移の追跡（boot が window.MeshoptDecoder を代入した瞬間から） --- */
-  var decSeen = false, decHooked = false;
+  /* v4.83: READY の確定（解決・棄却）で100ms監視を止める。従来は確定後も
+     最大120秒間、10回/秒起き続けていた（シェル＋両フレームで3本）。
+     __diagDecPolls は検証用の監視回数カウンタ。 */
+  var decSeen = false, decHooked = false, decCap = null;
   logDec('watch start (page=' + pageKind + ')');
   var decIv = setInterval(function () {
+    window.__diagDecPolls = (window.__diagDecPolls || 0) + 1;
     var d = window.MeshoptDecoder;
     if (d && !decSeen) { decSeen = true; logDec('decoder object seen, supported=' + d.supported); }
     if (d && d.ready && !decHooked) {
       decHooked = true;
       try {
-        d.ready.then(function () { logDec('decoder READY resolved'); }, function (err) { logDec('decoder READY REJECTED: ' + String((err && err.message) || err).slice(0, 220)); });
-      } catch (e) { logDec('ready hook throw: ' + String(e).slice(0, 80)); }
+        d.ready.then(function () { logDec('decoder READY resolved'); stopDecWatch(); }, function (err) { logDec('decoder READY REJECTED: ' + String((err && err.message) || err).slice(0, 220)); stopDecWatch(); });
+      } catch (e) { logDec('ready hook throw: ' + String(e).slice(0, 80)); stopDecWatch(); }
     }
-    if (decSeen && decHooked && decLog.length && /READY/.test(decLog[decLog.length - 1])) { /* keep polling cheaply anyway */ }
   }, 100);
-  setTimeout(function () { clearInterval(decIv); }, 120000);
+  function stopDecWatch() {
+    if (decIv !== null) { clearInterval(decIv); decIv = null; }
+    if (decCap !== null) { clearTimeout(decCap); decCap = null; }
+  }
+  decCap = setTimeout(stopDecWatch, 120000);
 
   /* --- パネル DOM --- */
   var panel = document.createElement('div');
@@ -68,7 +75,28 @@
   panel.appendChild(btnRow); panel.appendChild(body);
   function mount() { if (document.body) { document.body.appendChild(panel); } else { setTimeout(mount, 100); } }
   mount();
-  btnOff.addEventListener('click', function () { try { localStorage.removeItem('goat_diag'); } catch (e) {} if (panel.parentNode) panel.parentNode.removeChild(panel); });
+  /* v4.83: パネル描画（1.5秒ごと）は OFF・非表示でタイマー自体を止める。
+     従来は OFF でパネルを消した後も、裏に回っても描画処理（HQ走査と
+     WebGL getError の読み取り＝エラーフラグの消去を含む）が回り続けていた。
+     __diagRenders は検証用の描画回数カウンタ。 */
+  var renderIv = null, diagClosed = false;
+  function startRender() {
+    if (diagClosed || renderIv !== null || document.hidden) return;
+    renderIv = setInterval(render, 1500);
+  }
+  function stopRender() {
+    if (renderIv !== null) { clearInterval(renderIv); renderIv = null; }
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) { stopRender(); }
+    else if (!diagClosed) { render(); startRender(); }
+  });
+  btnOff.addEventListener('click', function () {
+    diagClosed = true;
+    stopRender(); stopDecWatch();
+    try { localStorage.removeItem('goat_diag'); } catch (e) {}
+    if (panel.parentNode) panel.parentNode.removeChild(panel);
+  });
   btnCopy.addEventListener('click', function () {
     var t = body.textContent || '';
     try { navigator.clipboard.writeText(t); btnCopy.textContent = '✅ コピーしました'; } catch (e) { btnCopy.textContent = 'コピー失敗（スクショでOK）'; }
@@ -134,6 +162,8 @@
   }
 
   function render() {
+    if (diagClosed) return;
+    window.__diagRenders = (window.__diagRenders || 0) + 1;
     var lines = [];
     lines.push('=== GOAT DIAG v4.65 (' + ts() + ') ===');
     lines.push('page: ' + pageKind + ' / host: ' + location.host + ' path: ' + location.pathname);
@@ -149,5 +179,5 @@
     body.textContent = lines.join('\n');
   }
   render();
-  setInterval(render, 1500);
+  startRender();
 })();

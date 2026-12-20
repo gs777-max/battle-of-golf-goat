@@ -132,12 +132,23 @@ window.HQW._diag = { baseFails: 0, headFails: {}, lastErr: '', decoderWaited: fa
 window.HQW._noteErr = function(where, e){
 try{ window.HQW._diag.lastErr = where + ': ' + String((e && e.message) || e || 'load error').slice(0, 140);}catch(_){}
 };
+/* v4.83: デコーダ待ちは呼び出しごとに200msタイマーを増やさず、待機者を
+   1本のタイマーに集約する（デコーダが使えない端末では全GLB読込分が
+   並行して起き続けていた）。__decoderPolls は検証用の確認回数カウンタ。 */
+var _decWaitersW = [], _decIvW = null;
 window.HQW._decoderReady = function(cb){
 var d = window.MeshoptDecoder;
 if(!d || d.supported){ cb(); return;}
 window.HQW._diag.decoderWaited = true;
-var iv = setInterval(function(){
-if(!window.MeshoptDecoder || window.MeshoptDecoder.supported){ clearInterval(iv); cb();}
+_decWaitersW.push(cb);
+if(_decIvW !== null) return;
+_decIvW = setInterval(function(){
+window.__decoderPolls = (window.__decoderPolls || 0) + 1;
+if(!window.MeshoptDecoder || window.MeshoptDecoder.supported){
+clearInterval(_decIvW); _decIvW = null;
+var waiters = _decWaitersW; _decWaitersW = [];
+for(var i = 0; i < waiters.length; i++){ try{ waiters[i](); }catch(e){} }
+}
 }, 200);
 };
 var _bmDepthW = 0, _bmSavedW = null;

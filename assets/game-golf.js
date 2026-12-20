@@ -112,12 +112,23 @@ window.HQG._diag = { baseFails: 0, headFails: {}, lastErr: '', decoderWaited: fa
 window.HQG._noteErr = function(where, e){
 try{ window.HQG._diag.lastErr = where + ': ' + String((e && e.message) || e || 'load error').slice(0, 140);}catch(_){}
 };
+/* v4.83: デコーダ待ちは呼び出しごとに200msタイマーを増やさず、待機者を
+   1本のタイマーに集約する（world 側 HQW と同型）。
+   __decoderPolls は検証用の確認回数カウンタ。 */
+var _decWaitersG = [], _decIvG = null;
 window.HQG._decoderReady = function(cb){
 var d = window.MeshoptDecoder;
 if(!d || d.supported){ cb(); return;}
 window.HQG._diag.decoderWaited = true;
-var iv = setInterval(function(){
-if(!window.MeshoptDecoder || window.MeshoptDecoder.supported){ clearInterval(iv); cb();}
+_decWaitersG.push(cb);
+if(_decIvG !== null) return;
+_decIvG = setInterval(function(){
+window.__decoderPolls = (window.__decoderPolls || 0) + 1;
+if(!window.MeshoptDecoder || window.MeshoptDecoder.supported){
+clearInterval(_decIvG); _decIvG = null;
+var waiters = _decWaitersG; _decWaitersG = [];
+for(var i = 0; i < waiters.length; i++){ try{ waiters[i](); }catch(e){} }
+}
 }, 200);
 };
 var _bmDepthG = 0, _bmSavedG = null;
