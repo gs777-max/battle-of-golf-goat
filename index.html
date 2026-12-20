@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes"> <!-- v4.63 J-3: ホーム画面追加時の全画面表示（golf.html と同一） -->
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7' fill='%23ffd059'/%3E%3Ccircle cx='8' cy='8' r='7' fill='none' stroke='%23a67c00' stroke-width='1'/%3E%3C/svg%3E"> <!-- v4.36 A-2: favicon 404 解消（data-URI） -->
-<title>BATTLE OF GOLF - GOAT | WebGL版（v4.83）</title>
+<title>BATTLE OF GOLF - GOAT | WebGL版（v4.84）</title>
 <!-- v4.50 A-2: cdnjs への preconnect を削除（サイト内のどこからも cdnjs を読んでいないため。archive.org・Google Fonts の preconnect は使用中のため残す） -->
 <!-- v4.52 C-1: fonts.googleapis.com への dns-prefetch を削除（29行目の preconnect が DNS 解決を含むため重複。フォントの読み込み経路は不変） -->
 <link rel="preconnect" href="https://archive.org">
@@ -251,16 +251,16 @@
     position: absolute; top: -11px; right: 14px; z-index: 2;
     padding: 2px 12px; border-radius: 999px; white-space: nowrap; pointer-events: none;
     background: linear-gradient(135deg, #ffd875, #c98e1e); color: #241a05;
-    font-size: 12.5px; font-weight: 900; letter-spacing: 1px;
+    font-size: 13.5px; font-weight: 900; letter-spacing: 1px;
     box-shadow: 0 2px 10px rgba(0,0,0,0.45);
   }
   .mode-card .mt { font-size: 17px; font-weight: 900; color: var(--gold-bright); display: flex; justify-content: space-between; }
-  .mode-card .md { font-size: 12.5px; color: var(--text-sub); line-height: 1.7; margin-top: 7px; }
+  .mode-card .md { font-size: 13.5px; color: var(--text-sub); line-height: 1.7; margin-top: 7px; }
   /* v4.68: セーブ情報の行を 11px→12.5px に（J-2 と同じ水準。タイトル画面の「つづきから」周りを読みやすくする）。
      色は従来どおり var(--emerald)。セーブなしの行は JS 側で var(--text-sub) に変える。 */
-  .mode-card .saveinfo { font-size: 12.5px; color: var(--emerald); margin-top: 8px; font-weight: 700; min-height: 18px; line-height: 1.6; }
+  .mode-card .saveinfo { font-size: 13.5px; color: var(--emerald); margin-top: 8px; font-weight: 700; min-height: 18px; line-height: 1.6; }
   /* v4.68: 「つづきから遊ぶ」の導線説明（選んでいるモードの続きを再開することを一言で示す） */
-  #continueHint { margin-top: 12px; font-size: 12.5px; color: var(--text-sub); line-height: 1.7; }
+  #continueHint { margin-top: 12px; font-size: 13.5px; color: var(--text-sub); line-height: 1.7; }
 
   .action-row { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 24px; }
   .bigbtn {
@@ -513,7 +513,7 @@
   #narrText { font-size: 0.82rem !important; }
 }
 </style>
-<script src="assets/diag-overlay.js?v=4.83"></script>
+<script src="assets/diag-overlay.js?v=4.84"></script>
 </head>
 <body>
 
@@ -574,19 +574,19 @@
     <div class="modes">
       <div class="mode-card sel" id="modeNormal" tabindex="0" role="button" aria-pressed="true">
         <span class="mode-sel-badge">✓ 選択中</span>
-        <div class="mt"><span>🏌️ 通常モード（王道神話本編）</span><span style="font-size:12px;color:var(--cyan)">STANDARD</span></div>
+        <div class="mt"><span>🏌️ 通常モード（王道神話本編）</span><span style="font-size:13.5px;color:var(--cyan)">STANDARD</span></div>
         <div class="md">バランスの取れた王道の旅。ボールと賞金を管理し、全11枠ギアと神器を集め、18本の運命の糸とマルチラスボス分岐を歩む没入の旅。</div>
         <div class="saveinfo" id="saveInfoNormal"></div>
       </div>
       <div class="mode-card" id="modeGoat" tabindex="0" role="button" aria-pressed="false">
-        <div class="mt"><span>👑 GOATモード（神装完成・無敵）</span><span style="font-size:12px;color:var(--gold)">INVINCIBLE</span></div>
+        <div class="mt"><span>👑 GOATモード（神装完成・無敵）</span><span style="font-size:13.5px;color:var(--gold)">INVINCIBLE</span></div>
         <div class="md">開始からランク最高位「グランドスラマー」／パワー＆メンタル常時100%無敵／三種の神器＋オリンポス8神器の「神装完成」＆ボール無限。全エリア即時解放！</div>
         <div class="saveinfo" id="saveInfoGoat"></div>
       </div>
     </div>
     <!-- v4.31: フリーラウンド（第3の入口。本編セーブの実力を引き継ぐ単独ラウンド） -->
     <div class="mode-card free" id="modeFree" tabindex="0" role="button" style="margin-top:14px;border-color:rgba(92,225,230,.55)">
-      <div class="mt"><span>⛳ フリーラウンド（自由に回る）</span><span style="font-size:12px;color:var(--cyan)">FREE ROUND ・ NEW</span></div>
+      <div class="mt"><span>⛳ フリーラウンド（自由に回る）</span><span style="font-size:13.5px;color:var(--cyan)">FREE ROUND ・ NEW</span></div>
       <div class="md">既存の8コースを 3H／9H／18H で自由にラウンド。本編セーブの主人公・ランク・装備中のギアを引き継いでプレイし、コースごとにベスト10を記録します（相手はいません）。</div>
       <div class="saveinfo" id="saveInfoFree"></div>
     </div>
@@ -602,10 +602,10 @@
     <!-- v4.68: 「つづきから遊ぶ」の導線説明。セーブがあるときだけ JS が表示する -->
     <div id="continueHint" style="display:none">「つづきから遊ぶ」は、いま選んでいるモード（✓ 選択中）の続きを再開します。セーブは自動で残ります。</div>
     <!-- v4.70: タイトル画面下部のフッター行と描画チップの文字を 11.5px→12.5px に（J-2 と同じ水準。v4.69 設計書の次回候補）。色・配置・改行位置は不変。パネルはスクロールできるため、行数が増えても表示は欠けない -->
-    <div style="margin-top:16px;font-size:12.5px;color:#7e88ab;">
-      Complete Master Edition v4.83【WebGL版・新エンジン】｜ 全5エリア＋天空の神域 ｜ 全11コース3D決戦 ｜ 全11枠ギア80種 ｜ 四神波動MAX ｜ 5モード高速移動搭載
+    <div style="margin-top:16px;font-size:13.5px;color:#7e88ab;">
+      Complete Master Edition v4.84【WebGL版・新エンジン】｜ 全5エリア＋天空の神域 ｜ 全11コース3D決戦 ｜ 全11枠ギア80種 ｜ 四神波動MAX ｜ 5モード高速移動搭載
     </div>
-    <div id="engineChip" style="margin-top:8px;font-size:12.5px;color:#ffd875;font-weight:700;">描画: 確認中…（ワールドに入ると実際に描いている方式が表示されます）</div>
+    <div id="engineChip" style="margin-top:8px;font-size:13.5px;color:#ffd875;font-weight:700;">描画: 確認中…（ワールドに入ると実際に描いている方式が表示されます）</div>
   </div>
 </div>
 

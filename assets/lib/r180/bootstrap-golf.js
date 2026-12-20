@@ -1,4 +1,4 @@
-import { boot } from './boot-common.js?v=4.83';
+import { boot } from './boot-common.js?v=4.84';
 boot({
   params: {
     canvas: document.getElementById('canvas'),
