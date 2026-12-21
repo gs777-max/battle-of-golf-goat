@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes"> <!-- v4.63 J-3: ホーム画面追加時の全画面表示（golf.html と同一） -->
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7' fill='%23ffd059'/%3E%3Ccircle cx='8' cy='8' r='7' fill='none' stroke='%23a67c00' stroke-width='1'/%3E%3C/svg%3E"> <!-- v4.36 A-2: favicon 404 解消（data-URI） -->
-<title>BATTLE OF GOLF - GOAT | WebGL版（v4.84）</title>
+<title>BATTLE OF GOLF - GOAT | WebGL版（v4.85）</title>
 <!-- v4.50 A-2: cdnjs への preconnect を削除（サイト内のどこからも cdnjs を読んでいないため。archive.org・Google Fonts の preconnect は使用中のため残す） -->
 <!-- v4.52 C-1: fonts.googleapis.com への dns-prefetch を削除（29行目の preconnect が DNS 解決を含むため重複。フォントの読み込み経路は不変） -->
 <link rel="preconnect" href="https://archive.org">
@@ -513,7 +513,7 @@
   #narrText { font-size: 0.82rem !important; }
 }
 </style>
-<script src="assets/diag-overlay.js?v=4.84"></script>
+<script src="assets/diag-overlay.js?v=4.85"></script>
 </head>
 <body>
 
@@ -603,7 +603,7 @@
     <div id="continueHint" style="display:none">「つづきから遊ぶ」は、いま選んでいるモード（✓ 選択中）の続きを再開します。セーブは自動で残ります。</div>
     <!-- v4.70: タイトル画面下部のフッター行と描画チップの文字を 11.5px→12.5px に（J-2 と同じ水準。v4.69 設計書の次回候補）。色・配置・改行位置は不変。パネルはスクロールできるため、行数が増えても表示は欠けない -->
     <div style="margin-top:16px;font-size:13.5px;color:#7e88ab;">
-      Complete Master Edition v4.84【WebGL版・新エンジン】｜ 全5エリア＋天空の神域 ｜ 全11コース3D決戦 ｜ 全11枠ギア80種 ｜ 四神波動MAX ｜ 5モード高速移動搭載
+      Complete Master Edition v4.85【WebGL版・新エンジン】｜ 全5エリア＋天空の神域 ｜ 全11コース3D決戦 ｜ 全11枠ギア80種 ｜ 四神波動MAX ｜ 5モード高速移動搭載
     </div>
     <div id="engineChip" style="margin-top:8px;font-size:13.5px;color:#ffd875;font-weight:700;">描画: 確認中…（ワールドに入ると実際に描いている方式が表示されます）</div>
   </div>
@@ -1374,26 +1374,36 @@ var AREA_EVENTS = {
   /* v4.29 P-7: タイトル画面の要素参照と背景グラデーションをキャッシュする（要素は静的なため初回に1回だけ取得。グラデーションは寸法が変わったときだけ作り直す。v4.28 A-3／C-1 と同型）。 */
   var _titleScrEl = null, _charScrEl = null;
   var _titleBgGrad = null, _titleBgW = 0, _titleBgH = 0;
+  /* v4.85: 見えていない間の0.5秒ごとの見回り自体を廃止する。再開は
+     画面表示の変化（MutationObserver）とタブ表示復帰（visibilitychange）
+     のイベントでだけ起こすため、ゲーム中・非表示中はタイマーが1本も残らない。
+     表示中は従来どおり毎フレーム描くため見た目は同一で、再表示の検知は
+     従来の最大0.5秒待ちより速くなる。__titleBgPolls は「止まった回数」の
+     検証用カウンタとして残す（止まった後は増えない）。 */
+  var _titleBgRunning = false;
+  function kickTitleBg(){
+    if(_titleBgRunning) return;
+    _titleBgRunning = true;
+    requestAnimationFrame(draw);
+  }
   function draw(){
     if (!_titleScrEl) _titleScrEl = document.getElementById("titleScr");
     if (!_charScrEl) _charScrEl = document.getElementById("charScr");
     var tScr = _titleScrEl;
     var cScr = _charScrEl;
     var vis = (tScr && tScr.style.display !== "none") || (cScr && cScr.style.display !== "none");
-    /* v4.73: タイトル・キャラ選択が見えていない間（ゲーム中）とタブ非表示中は、
-       毎フレーム起きて表示確認するのをやめ、0.5秒ごとの確認に落とす。
-       従来はゲーム中も常駐 rAF が 60回/秒 起き続けていた（実測: 非表示3秒で180回）。
-       表示中は従来どおり毎フレーム描くため見た目は同一。再表示は最大0.5秒で検知する。
-       __titleBgPolls / __titleBgFrames は検証用カウンタ（__engineChipPolls と同型）。 */
+    /* v4.73: タイトル・キャラ選択が見えていない間（ゲーム中）とタブ非表示中は描かない。
+       v4.85 で見回りタイマーを廃止し、イベント駆動の再開に置き換えた（上記）。 */
     if(!vis || document.hidden){
       if(cv.style.display !== "none"){
         ctx.clearRect(0,0,W,H);
         cv.style.display = "none";
       }
       window.__titleBgPolls = (window.__titleBgPolls || 0) + 1;
-      setTimeout(draw, 500);
+      _titleBgRunning = false;
       return;
     }
+    _titleBgRunning = true;
     requestAnimationFrame(draw);
     window.__titleBgFrames = (window.__titleBgFrames || 0) + 1;
     if(cv.style.display === "none") cv.style.display = "block";
@@ -1436,7 +1446,22 @@ var AREA_EVENTS = {
       ctx.fill();
     }
   }
-  requestAnimationFrame(draw);
+  /* v4.85: 再開イベントの登録。画面の表示切替は style.display の書き換えで
+     行われるため、その変化を監視する。MutationObserver が無い環境では
+     従来の見回りに戻す（描画が止まったままにならないための保険）。 */
+  if(typeof MutationObserver !== "undefined"){
+    var _titleBgObs = new MutationObserver(kickTitleBg);
+    var _tEl = document.getElementById("titleScr"), _cEl = document.getElementById("charScr");
+    if(_tEl) _titleBgObs.observe(_tEl, { attributes:true, attributeFilter:["style"] });
+    if(_cEl) _titleBgObs.observe(_cEl, { attributes:true, attributeFilter:["style"] });
+    document.addEventListener("visibilitychange", function(){ if(!document.hidden) kickTitleBg(); });
+    kickTitleBg();
+  } else {
+    (function legacyPoll(){
+      if(!_titleBgRunning) kickTitleBg();
+      setTimeout(legacyPoll, 500);
+    })();
+  }
 })();
 
 /* オーケストラ＆民族・ジャズ多重シンセサイザー音響エンジン（ナレーション自動ダッキング対応） */

@@ -1177,7 +1177,12 @@ if(isFinite(px) && isFinite(pz) && Math.abs(px) <= 600 && Math.abs(pz) <= 600){ 
              （対戦中はワールドが裏で一時停止したままのため、従来は空起床が続いていた。
              v4.73 のタイトル背景と同型。復帰は最大0.5秒で検知し、明滅は絶対時刻で決まるため
              見た目は同一）。 */
-          if ((typeof STATE !== "undefined" && STATE.paused) || document.hidden) { if (document.hidden) { try { var _D71 = window.__GOAT_DIAG__; if (_D71) { _D71.hiddenSkip = _D71.hiddenSkip || {}; _D71.hiddenSkip.flick = (_D71.hiddenSkip.flick || 0) + 1; } } catch (e) {} } setTimeout(function () { requestAnimationFrame(flick); }, 500); return; }
+          /* v4.85: 非表示中は0.5秒ごとの確認タイマーも残さず、表示復帰の
+             イベントでだけ再開する（明滅は絶対時刻で決まるため見た目は同一）。
+             pause 中（画面は見えている）は従来どおり0.5秒ごとの確認で復帰を待つ。 */
+          if (document.hidden) { try { var _D71 = window.__GOAT_DIAG__; if (_D71) { _D71.hiddenSkip = _D71.hiddenSkip || {}; _D71.hiddenSkip.flick = (_D71.hiddenSkip.flick || 0) + 1; } } catch (e) {} document.addEventListener("visibilitychange", function _fv() { if (!document.hidden) { document.removeEventListener("visibilitychange", _fv); requestAnimationFrame(flick); } }); return; }
+          if (typeof STATE !== "undefined" && STATE.paused) { setTimeout(function () { requestAnimationFrame(flick); }, 500); return; }
+          window.__flickFrames = (window.__flickFrames || 0) + 1;
           var t = performance.now() / 1000;
           FLICKER_LIGHTS.forEach(function (f) { f.l.intensity = f.base * Math.PI * (0.82 + 0.28 * Math.sin(t * 11 + f.seed) * Math.sin(t * 5.3 + f.seed * 2)); });
           requestAnimationFrame(flick);
@@ -3350,7 +3355,12 @@ if(isFinite(px) && isFinite(pz) && Math.abs(px) <= 600 && Math.abs(pz) <= 600){ 
            v4.75: pause／非表示中は毎フレーム起きて確認するのをやめ、0.5秒ごとの確認に落とす
            （明滅ライト flick と同型。復帰は最大0.5秒で検知し、呼吸・姿勢は絶対時刻と腕角度から
            再計算されるため見た目は同一）。 */
-        if ((typeof STATE !== "undefined" && STATE.paused) || document.hidden) { if (document.hidden) { try { var _D71 = window.__GOAT_DIAG__; if (_D71) { _D71.hiddenSkip = _D71.hiddenSkip || {}; _D71.hiddenSkip.rig = (_D71.hiddenSkip.rig || 0) + 1; } } catch (e) {} } setTimeout(function () { requestAnimationFrame(fr); }, 500); return; }
+        /* v4.85: 非表示中は確認タイマーを残さず表示復帰イベントで再開する
+           （呼吸は絶対時刻・姿勢は腕角度から再計算されるため見た目は同一）。
+           pause 中（画面は見えている）は従来どおり0.5秒ごとの確認で待つ。 */
+        if (document.hidden) { try { var _D71 = window.__GOAT_DIAG__; if (_D71) { _D71.hiddenSkip = _D71.hiddenSkip || {}; _D71.hiddenSkip.rig = (_D71.hiddenSkip.rig || 0) + 1; } } catch (e) {} document.addEventListener("visibilitychange", function _rv() { if (!document.hidden) { document.removeEventListener("visibilitychange", _rv); requestAnimationFrame(fr); } }); return; }
+        if (typeof STATE !== "undefined" && STATE.paused) { setTimeout(function () { requestAnimationFrame(fr); }, 500); return; }
+        window.__rigFrames = (window.__rigFrames || 0) + 1;
         var t = (now - t0) / 1000;
         for (var i = 0; i < GOLFER_RIGS.length; i++) {
           var R = GOLFER_RIGS[i];
@@ -5429,16 +5439,28 @@ setTimeout(function(){
 (function(){
   var t0 = Date.now();
   var baseA = Math.atan2(-85, 58), R = Math.hypot(58, 85);
-  setInterval(function(){
+  /* v4.85: 非表示中は1秒タイマー自体を破棄し、表示復帰で即更新して再開する
+     （v4.71 の「非表示中は更新しない」を、起床自体を無くす形に進めたもの。
+     太陽・半球光は Date.now() の絶対時刻で決まるため復帰時の見た目は同一）。
+     pause 中（画面は見えている）の確認は従来どおり1秒ごと。__sunTicks は検証用。 */
+  var sunIv = null;
+  function sunTick(){
     if(typeof sunLight === "undefined" || typeof hemiLight === "undefined") return;
     if(typeof STATE !== "undefined" && STATE.paused) return;
-    /* v4.71: 非表示中は太陽・半球光の更新も止める（Date.now() の絶対時刻で決まるため復帰時の見た目は同一）。 */
     if(document.hidden) { try { var _D71 = window.__GOAT_DIAG__; if (_D71) { _D71.hiddenSkip = _D71.hiddenSkip || {}; _D71.hiddenSkip.sun = (_D71.hiddenSkip.sun || 0) + 1; } } catch (e) {} return; }
+    window.__sunTicks = (window.__sunTicks || 0) + 1;
     var t = (Date.now() - t0) / 1000;
     var ang = Math.sin(t * Math.PI * 2 / 300) * 0.22;
     sunLight.position.x = Math.cos(baseA + ang) * R;
     sunLight.position.z = Math.sin(baseA + ang) * R;
     /* v4.65: 夜イベント中は半球光も暗くする */
     hemiLight.intensity = 0.72 * Math.PI * (1 + 0.07 * Math.sin(t * Math.PI * 2 / 180)) * (1 - 0.88 * (typeof nightCur65 === "number" ? nightCur65 : 0));
-  }, 1000);
+  }
+  function startSun(){ if(!sunIv && !document.hidden) sunIv = setInterval(sunTick, 1000); }
+  function stopSun(){ if(sunIv){ clearInterval(sunIv); sunIv = null; } }
+  document.addEventListener("visibilitychange", function(){
+    if(document.hidden) stopSun();
+    else { sunTick(); startSun(); }
+  });
+  startSun();
 })();
