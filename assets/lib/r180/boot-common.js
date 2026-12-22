@@ -4,7 +4,7 @@
    construction arguments in world.html / golf.html. */
 /* v4.9: アセット版数トークン。firebase の assets 30日キャッシュに対し、版上げ時は
    この値と HTML 側の ?v= を差し替えることで全アセットを確実に入れ替える（単一の変更点）。 */
-const ASSET_V = '4.86'; /* v4.86: index.html 変更に伴うキャッシュ版数 */
+const ASSET_V = '4.87'; /* v4.87: index.html 変更に伴うキャッシュ版数 */
 window.__GOAT_AV__ = ASSET_V;
 
 import * as THREE_NS from 'three';

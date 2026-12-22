@@ -4,6 +4,23 @@
   /* v4.10 A2: 診断記録（記録のみ・挙動変更なし）。window.__GOAT_DIAG__ に集約し最終エラーのみ保持する。
      golf 文書と同一構造にし、プローブから両文書で同じキーで読めるようにする。 */
   window.__GOAT_DIAG__ = window.__GOAT_DIAG__ || {};
+  /* v4.87: pause解除待ちレジストリ。明滅・リグ・太陽更新が pause 中に
+     0.5〜1秒ごとの確認タイマーで起き続けていたのをやめ、STATE.paused が
+     false になった瞬間（後方の再開フックが _flushUnpauseWaiters87 を呼ぶ）に
+     1回だけ起こす。待機者は使い捨てで、起こすたびに空になる。 */
+  var _unpauseWaiters87 = [];
+  function _waitUnpause87(cb){ _unpauseWaiters87.push(cb); }
+  function _flushUnpauseWaiters87(){
+    var w = _unpauseWaiters87; _unpauseWaiters87 = [];
+    for(var i = 0; i < w.length; i++){ try{ w[i](); }catch(e){} }
+  }
+  /* pause開始の瞬間に呼ばれる常駐フック（太陽タイマーを即止めるため。
+     次の1秒タイマーが起きてから止まる形だと pause 後にもう1回起きる）。 */
+  var _onPause87 = [];
+  function _registerOnPause87(cb){ _onPause87.push(cb); }
+  function _flushOnPause87(){
+    for(var i = 0; i < _onPause87.length; i++){ try{ _onPause87[i](); }catch(e){} }
+  }
   (function(D){
     D.ctx = D.ctx || { lost:false, checks:0, lastCheckAt:0 };
     D.golfLoop = D.golfLoop || { consecErrors:0, lastError:null, lastErrorAt:0 };
@@ -1181,7 +1198,9 @@ if(isFinite(px) && isFinite(pz) && Math.abs(px) <= 600 && Math.abs(pz) <= 600){ 
              イベントでだけ再開する（明滅は絶対時刻で決まるため見た目は同一）。
              pause 中（画面は見えている）は従来どおり0.5秒ごとの確認で復帰を待つ。 */
           if (document.hidden) { try { var _D71 = window.__GOAT_DIAG__; if (_D71) { _D71.hiddenSkip = _D71.hiddenSkip || {}; _D71.hiddenSkip.flick = (_D71.hiddenSkip.flick || 0) + 1; } } catch (e) {} document.addEventListener("visibilitychange", function _fv() { if (!document.hidden) { document.removeEventListener("visibilitychange", _fv); requestAnimationFrame(flick); } }); return; }
-          if (typeof STATE !== "undefined" && STATE.paused) { setTimeout(function () { requestAnimationFrame(flick); }, 500); return; }
+          /* v4.87: pause 中（対戦中）も確認タイマーを残さず、pause解除の
+             イベントでだけ再開する（明滅は絶対時刻で決まるため同一）。 */
+          if (typeof STATE !== "undefined" && STATE.paused) { _waitUnpause87(function () { requestAnimationFrame(flick); }); return; }
           window.__flickFrames = (window.__flickFrames || 0) + 1;
           var t = performance.now() / 1000;
           FLICKER_LIGHTS.forEach(function (f) { f.l.intensity = f.base * Math.PI * (0.82 + 0.28 * Math.sin(t * 11 + f.seed) * Math.sin(t * 5.3 + f.seed * 2)); });
@@ -3359,7 +3378,9 @@ if(isFinite(px) && isFinite(pz) && Math.abs(px) <= 600 && Math.abs(pz) <= 600){ 
            （呼吸は絶対時刻・姿勢は腕角度から再計算されるため見た目は同一）。
            pause 中（画面は見えている）は従来どおり0.5秒ごとの確認で待つ。 */
         if (document.hidden) { try { var _D71 = window.__GOAT_DIAG__; if (_D71) { _D71.hiddenSkip = _D71.hiddenSkip || {}; _D71.hiddenSkip.rig = (_D71.hiddenSkip.rig || 0) + 1; } } catch (e) {} document.addEventListener("visibilitychange", function _rv() { if (!document.hidden) { document.removeEventListener("visibilitychange", _rv); requestAnimationFrame(fr); } }); return; }
-        if (typeof STATE !== "undefined" && STATE.paused) { setTimeout(function () { requestAnimationFrame(fr); }, 500); return; }
+        /* v4.87: pause 中も確認タイマーを残さず pause解除イベントで再開する
+           （呼吸は絶対時刻・姿勢は腕角度から再計算されるため同一）。 */
+        if (typeof STATE !== "undefined" && STATE.paused) { _waitUnpause87(function () { requestAnimationFrame(fr); }); return; }
         window.__rigFrames = (window.__rigFrames || 0) + 1;
         var t = (now - t0) / 1000;
         for (var i = 0; i < GOLFER_RIGS.length; i++) {
@@ -4733,24 +4754,22 @@ scene.remove(m.mesh);
        戻った瞬間（visibilitychange）に、確認タイマを破棄して即フレームを
        予約する。起床時に clock の経過を捨てるため、復帰フレームの dt が
        跳ねることもない。__worldAnimatePolls は検証用の確認回数カウンタ。 */
-    var _animatePollTimer = null;
+    /* v4.87: pause中・非表示中の0.5秒ごとの確認タイマーを廃止し、再開は
+       「pause解除」と「表示復帰」のイベントでだけ行う（どちらか一方だけ
+       解けても、もう一方が残っていれば待ったままになる）。起床時に clock の
+       経過を捨てる従来処理は維持。__worldAnimatePolls は検証用（増えない）。 */
+    window.__worldAnimatePolls = window.__worldAnimatePolls || 0;
+    var _animateWaiting = false;
     function _scheduleAnimate() {
       if (STATE.paused || document.hidden) {
-        if (_animatePollTimer === null) {
-          _animatePollTimer = setTimeout(function () {
-            _animatePollTimer = null;
-            window.__worldAnimatePolls = (window.__worldAnimatePolls || 0) + 1;
-            requestAnimationFrame(animate);
-          }, 500);
-        }
+        _animateWaiting = true;
       } else {
         requestAnimationFrame(animate);
       }
     }
     function _wakeAnimate() {
-      if (_animatePollTimer !== null) {
-        clearTimeout(_animatePollTimer);
-        _animatePollTimer = null;
+      if (_animateWaiting && !STATE.paused && !document.hidden) {
+        _animateWaiting = false;
         try { clock.getDelta(); } catch (e) {}
         requestAnimationFrame(animate);
       }
@@ -4764,7 +4783,8 @@ scene.remove(m.mesh);
         set: function (v) {
           var was = _pausedVal;
           _pausedVal = !!v;
-          if (was && !_pausedVal) _wakeAnimate();
+          if (was && !_pausedVal) { _wakeAnimate(); _flushUnpauseWaiters87(); }
+          if (!was && _pausedVal) _flushOnPause87();
         }
       });
       document.addEventListener("visibilitychange", function () {
@@ -5446,7 +5466,13 @@ setTimeout(function(){
   var sunIv = null;
   function sunTick(){
     if(typeof sunLight === "undefined" || typeof hemiLight === "undefined") return;
-    if(typeof STATE !== "undefined" && STATE.paused) return;
+    /* v4.87: pause 中（対戦中）は1秒タイマー自体を止め、pause解除の
+       イベントで即更新して再開する（太陽は絶対時刻で決まるため同一）。 */
+    if(typeof STATE !== "undefined" && STATE.paused){
+      stopSun();
+      _waitUnpause87(function(){ if(!document.hidden){ sunTick(); startSun(); } });
+      return;
+    }
     if(document.hidden) { try { var _D71 = window.__GOAT_DIAG__; if (_D71) { _D71.hiddenSkip = _D71.hiddenSkip || {}; _D71.hiddenSkip.sun = (_D71.hiddenSkip.sun || 0) + 1; } } catch (e) {} return; }
     window.__sunTicks = (window.__sunTicks || 0) + 1;
     var t = (Date.now() - t0) / 1000;
@@ -5456,11 +5482,16 @@ setTimeout(function(){
     /* v4.65: 夜イベント中は半球光も暗くする */
     hemiLight.intensity = 0.72 * Math.PI * (1 + 0.07 * Math.sin(t * Math.PI * 2 / 180)) * (1 - 0.88 * (typeof nightCur65 === "number" ? nightCur65 : 0));
   }
-  function startSun(){ if(!sunIv && !document.hidden) sunIv = setInterval(sunTick, 1000); }
+  function startSun(){ if(!sunIv && !document.hidden && !(typeof STATE !== "undefined" && STATE.paused)) sunIv = setInterval(sunTick, 1000); }
   function stopSun(){ if(sunIv){ clearInterval(sunIv); sunIv = null; } }
   document.addEventListener("visibilitychange", function(){
     if(document.hidden) stopSun();
     else { sunTick(); startSun(); }
+  });
+  /* v4.87: pause開始の瞬間にタイマーを止め、解除で即更新して再開する */
+  _registerOnPause87(function(){
+    stopSun();
+    _waitUnpause87(function(){ if(!document.hidden){ sunTick(); startSun(); } });
   });
   startSun();
 })();

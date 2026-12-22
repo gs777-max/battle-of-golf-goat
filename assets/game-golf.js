@@ -4582,16 +4582,18 @@ const bCntGreen=Math.min(bunkerCount,5);
        0.5秒ごとの確認（polling）に落とす（v4.77 ワールド本体と同型。
        表示に戻った瞬間に visibilitychange で即起床する。モーション自体は不変）。
        __golfIdlePolls は検証用の確認回数カウンタ。 */
-    let _idlePollTimer=null;
+    /* v4.87: 非表示中の0.5秒ごとの確認タイマーも残さず、表示復帰の
+       イベントでだけ再開する（v4.85 ワールド明滅・リグと同型。
+       モーションは絶対時刻で決まるため復帰時の見た目は同一）。
+       __golfIdlePolls は検証用カウンタ（初期化のみで増えない）。 */
+    window.__golfIdlePolls = window.__golfIdlePolls || 0;
+    let _idleWaiting=false;
     const _scheduleIdle=()=>{
-      if(document.hidden){
-        if(_idlePollTimer===null){
-          _idlePollTimer=setTimeout(()=>{ _idlePollTimer=null; window.__golfIdlePolls=(window.__golfIdlePolls||0)+1; requestAnimationFrame(loop); },500);
-        }
-      }else{ requestAnimationFrame(loop); }
+      if(document.hidden){ _idleWaiting=true; }
+      else{ requestAnimationFrame(loop); }
     };
     document.addEventListener("visibilitychange",()=>{
-      if(!document.hidden && _idlePollTimer!==null){ clearTimeout(_idlePollTimer); _idlePollTimer=null; requestAnimationFrame(loop); }
+      if(!document.hidden && _idleWaiting){ _idleWaiting=false; requestAnimationFrame(loop); }
     });
     const loop=()=>{
       _scheduleIdle();
@@ -4771,16 +4773,17 @@ put('earL', J.head, true); put('earR', J.head, true); put('nose', J.head, true);
            0.5秒ごとの確認に落とす（表示で即起床。dt は従来どおり
            0.05秒で頭打ちのため復帰時に水面・雲が跳ねることはない）。
            __golfEnvPolls は検証用の確認回数カウンタ。 */
-        let _envPollTimer = null;
+        /* v4.87: 非表示中の確認タイマーを残さず表示復帰イベントで再開する
+           （dt は従来どおり0.05秒で頭打ち＋復帰時に last を捨てるため
+           水面・雲は跳ねない）。__golfEnvPolls は検証用（増えない）。 */
+        window.__golfEnvPolls = window.__golfEnvPolls || 0;
+        let _envWaiting = false;
         const _scheduleEnv = () => {
-          if(document.hidden){
-            if(_envPollTimer === null){
-              _envPollTimer = setTimeout(() => { _envPollTimer = null; window.__golfEnvPolls = (window.__golfEnvPolls || 0) + 1; requestAnimationFrame(tick); }, 500);
-            }
-          }else{ requestAnimationFrame(tick); }
+          if(document.hidden){ _envWaiting = true; }
+          else{ requestAnimationFrame(tick); }
         };
         document.addEventListener("visibilitychange", () => {
-          if(!document.hidden && _envPollTimer !== null){ clearTimeout(_envPollTimer); _envPollTimer = null; last = performance.now(); requestAnimationFrame(tick); }
+          if(!document.hidden && _envWaiting){ _envWaiting = false; last = performance.now(); requestAnimationFrame(tick); }
         });
         const tick = () => {
           _scheduleEnv();
@@ -6765,8 +6768,9 @@ put('earL', J.head, true); put('earR', J.head, true); put('nose', J.head, true);
   // ===== 紙吹雪アニメーション =====
   _startConfetti(){
     if(this._confettiRaf){cancelAnimationFrame(this._confettiRaf);this._confettiRaf=null;} /* v4.6: 二重起動で旧ループが孤児化し続けるのを防ぐ */
-    /* v4.79: 非表示中の確認タイマと再開リスナーも旧分を必ず破棄する（蓄積防止）。 */
-    if(this._confettiPollTimer){clearTimeout(this._confettiPollTimer);this._confettiPollTimer=null;}
+    /* v4.79: 非表示中の確認タイマと再開リスナーも旧分を必ず破棄する（蓄積防止）。
+       v4.87: 確認タイマーは廃止し、表示復帰待ちフラグを破棄する。 */
+    this._confettiWaiting=false;
     if(this._confettiVisHandler){document.removeEventListener("visibilitychange",this._confettiVisHandler);this._confettiVisHandler=null;}
     const cv=document.getElementById("confettiCanvas");
     if(!cv)return;
@@ -6785,19 +6789,20 @@ put('earL', J.head, true); put('earR', J.head, true); put('nose', J.head, true);
       });
     }
     this._confettiRaf=null;
-    this._confettiPollTimer=null;
+    this._confettiWaiting=false;
+    window.__confettiPolls=window.__confettiPolls||0;
     /* v4.79: 非表示中は毎フレーム起きて確認するのをやめ、0.5秒ごとの確認に落とす
        （v4.78 の常駐ループ4本と同型。表示に戻れば待たせず即再開）。
        __confettiPolls は検証用の確認回数カウンタ。 */
+    /* v4.87: 非表示中は確認タイマーを残さず表示復帰イベントで再開する
+       （粒子はその場で止まり、復帰後に続きから降るのは従来どおり）。
+       __confettiPolls は検証用カウンタ（初期化のみで増えない）。 */
     const scheduleConfetti=()=>{
-      if(document.hidden){
-        if(this._confettiPollTimer===null){
-          this._confettiPollTimer=setTimeout(()=>{ this._confettiPollTimer=null; window.__confettiPolls=(window.__confettiPolls||0)+1; this._confettiRaf=requestAnimationFrame(animate); },500);
-        }
-      }else{ this._confettiRaf=requestAnimationFrame(animate); }
+      if(document.hidden){ this._confettiWaiting=true; }
+      else{ this._confettiRaf=requestAnimationFrame(animate); }
     };
     this._confettiVisHandler=()=>{
-      if(!document.hidden && this._confettiPollTimer!==null){ clearTimeout(this._confettiPollTimer); this._confettiPollTimer=null; this._confettiRaf=requestAnimationFrame(animate); }
+      if(!document.hidden && this._confettiWaiting){ this._confettiWaiting=false; this._confettiRaf=requestAnimationFrame(animate); }
     };
     document.addEventListener("visibilitychange",this._confettiVisHandler);
     const animate=()=>{
@@ -6819,8 +6824,9 @@ put('earL', J.head, true); put('earR', J.head, true); put('nose', J.head, true);
 
   _stopConfetti(){
     if(this._confettiRaf){cancelAnimationFrame(this._confettiRaf);this._confettiRaf=null;}
-    /* v4.79: 停止時は確認タイマと再開リスナーも破棄し、非表示中に止めても復帰で蘇らない。 */
-    if(this._confettiPollTimer){clearTimeout(this._confettiPollTimer);this._confettiPollTimer=null;}
+    /* v4.79: 停止時は確認タイマと再開リスナーも破棄し、非表示中に止めても復帰で蘇らない。
+       v4.87: 表示復帰待ちフラグも破棄する。 */
+    this._confettiWaiting=false;
     if(this._confettiVisHandler){document.removeEventListener("visibilitychange",this._confettiVisHandler);this._confettiVisHandler=null;}
     const cv=document.getElementById("confettiCanvas");
     if(cv)cv.getContext("2d").clearRect(0,0,cv.width,cv.height);
@@ -6936,16 +6942,17 @@ put('earL', J.head, true); put('earR', J.head, true); put('nose', J.head, true);
        確認タイマを破棄して即フレームを予約し、起床時に clock の経過を
        捨てるため復帰フレームの dt は跳ねない。
        __golfLoopPolls は検証用の確認回数カウンタ。 */
-    let _golfPollTimer=null;
+    /* v4.87: 非表示中の確認タイマーを残さず表示復帰イベントで再開する
+       （復帰時に clock の経過を捨てる従来処理は維持し、dt は跳ねない。
+       描画・物理・数値は不変）。__golfLoopPolls は検証用（増えない）。 */
+    window.__golfLoopPolls = window.__golfLoopPolls || 0;
+    let _golfWaiting=false;
     const _scheduleGolfLoop=()=>{
-      if(document.hidden){
-        if(_golfPollTimer===null){
-          _golfPollTimer=setTimeout(()=>{ _golfPollTimer=null; window.__golfLoopPolls=(window.__golfLoopPolls||0)+1; requestAnimationFrame(loop); },500);
-        }
-      }else{ requestAnimationFrame(loop); }
+      if(document.hidden){ _golfWaiting=true; }
+      else{ requestAnimationFrame(loop); }
     };
     document.addEventListener("visibilitychange",()=>{
-      if(!document.hidden && _golfPollTimer!==null){ clearTimeout(_golfPollTimer); _golfPollTimer=null; try{ this.clock.getDelta(); }catch(e){} requestAnimationFrame(loop); }
+      if(!document.hidden && _golfWaiting){ _golfWaiting=false; try{ this.clock.getDelta(); }catch(e){} requestAnimationFrame(loop); }
     });
     const loop=()=>{
       _scheduleGolfLoop();
@@ -7729,12 +7736,30 @@ document.addEventListener('DOMContentLoaded', function () {
      空起床（従来は常時13回/秒）を減らす。対戦中の更新間隔・描画は従来どおり。
      __battleHudPolls は検証用の確認回数カウンタ。 */
   (function(){
+    /* v4.87: 対戦開始前・非表示中の0.5秒ごとの確認を廃止し、再開は
+       「対戦開始（B.started の変化）」と「表示復帰」のイベントでだけ行う
+       （ワールド STATE.paused の再開フックと同型。対戦中の75ms更新と
+       描画は従来どおり）。__battleHudPolls は検証用（増えない）。 */
+    window.__battleHudPolls = window.__battleHudPolls || 0;
+    var _hudWaiting = false;
     function hudTick(){
-      var active = B.started && !document.hidden;
-      if(active){ updateBattleHUD(performance.now()); }
-      else { window.__battleHudPolls = (window.__battleHudPolls || 0) + 1; }
-      setTimeout(hudTick, active ? 75 : 500);
+      if(!B.started || document.hidden){ _hudWaiting = true; return; }
+      _hudWaiting = false;
+      updateBattleHUD(performance.now());
+      setTimeout(hudTick, 75);
     }
+    function wakeHud(){
+      if(_hudWaiting && B.started && !document.hidden){ _hudWaiting = false; hudTick(); }
+    }
+    (function(){
+      var _startedVal = !!B.started;
+      Object.defineProperty(B, "started", {
+        enumerable: true, configurable: true,
+        get: function(){ return _startedVal; },
+        set: function(v){ var was = _startedVal; _startedVal = !!v; if(!was && _startedVal) wakeHud(); }
+      });
+    })();
+    document.addEventListener("visibilitychange", function(){ if(!document.hidden) wakeHud(); });
     setTimeout(hudTick, 75);
   })();
 
@@ -8559,16 +8584,18 @@ document.addEventListener('DOMContentLoaded', function () {
     /* v4.79: 非表示中は小窓ループも毎フレーム起きず、0.5秒ごとの確認に落とす
        （期限切れの判定は確認のたびに行うため、ラベルは従来どおり期限で消える。
        表示に戻れば待たせず即再開）。__pipPolls は検証用の確認回数カウンタ。 */
-    var pipPollTimer = null;
+    /* v4.87: 非表示中の確認タイマーを残さず表示復帰イベントで再開する。
+       期限（pipUntil）の判定は復帰直後の pipLoop 冒頭で行うため、期限切れの
+       ラベルは表示に戻った最初のフレームで消え、描画はされない（非表示中は
+       画面自体が見えない）。__pipPolls は検証用カウンタ（増えない）。 */
+    window.__pipPolls = window.__pipPolls || 0;
+    var pipWaiting = false;
     function schedulePip(){
-      if(document.hidden){
-        if(pipPollTimer === null){
-          pipPollTimer = setTimeout(function(){ pipPollTimer = null; window.__pipPolls = (window.__pipPolls || 0) + 1; requestAnimationFrame(pipLoop); }, 500);
-        }
-      }else{ requestAnimationFrame(pipLoop); }
+      if(document.hidden){ pipWaiting = true; }
+      else{ requestAnimationFrame(pipLoop); }
     }
     document.addEventListener("visibilitychange", function(){
-      if(!document.hidden && pipPollTimer !== null){ clearTimeout(pipPollTimer); pipPollTimer = null; requestAnimationFrame(pipLoop); }
+      if(!document.hidden && pipWaiting){ pipWaiting = false; requestAnimationFrame(pipLoop); }
     });
     /* v4.45: ラベルの表示位置を決める式（pipLoop 内と同一）。startPip でも呼ぶことで、ループの初回フレームが来る前に左上に表示されるのを防ぐ。 */
     function positionPipLabel(){
@@ -8665,16 +8692,18 @@ document.addEventListener('DOMContentLoaded', function () {
        リセットするため、非表示中の低い起床回数を「遅い端末」と誤判定して
        解像度を下げることはない（表示中の計測・判定は従来どおり）。
        __golfFpsPolls は検証用の確認回数カウンタ。 */
-    var _fpsPollTimer = null;
+    /* v4.87: 非表示中の確認タイマーを残さず表示復帰イベントで再開する
+       （復帰時に計測窓 frames/lastT をリセットする従来処理は維持し、
+       非表示中の起床回数を「遅い端末」と誤判定しない）。
+       __golfFpsPolls は検証用カウンタ（初期化のみで増えない）。 */
+    window.__golfFpsPolls = window.__golfFpsPolls || 0;
+    var _fpsWaiting = false;
     function _scheduleFpsLoop(){
-      if(document.hidden){
-        if(_fpsPollTimer === null){
-          _fpsPollTimer = setTimeout(function(){ _fpsPollTimer = null; window.__golfFpsPolls = (window.__golfFpsPolls || 0) + 1; frames = 0; lastT = performance.now(); requestAnimationFrame(loop); }, 500);
-        }
-      }else{ requestAnimationFrame(loop); }
+      if(document.hidden){ _fpsWaiting = true; }
+      else{ requestAnimationFrame(loop); }
     }
     document.addEventListener("visibilitychange", function(){
-      if(!document.hidden && _fpsPollTimer !== null){ clearTimeout(_fpsPollTimer); _fpsPollTimer = null; frames = 0; lastT = performance.now(); requestAnimationFrame(loop); }
+      if(!document.hidden && _fpsWaiting){ _fpsWaiting = false; frames = 0; lastT = performance.now(); requestAnimationFrame(loop); }
     });
     function loop(){
       _scheduleFpsLoop();
