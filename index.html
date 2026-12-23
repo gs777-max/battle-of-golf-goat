@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes"> <!-- v4.63 J-3: ホーム画面追加時の全画面表示（golf.html と同一） -->
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7' fill='%23ffd059'/%3E%3Ccircle cx='8' cy='8' r='7' fill='none' stroke='%23a67c00' stroke-width='1'/%3E%3C/svg%3E"> <!-- v4.36 A-2: favicon 404 解消（data-URI） -->
-<title>BATTLE OF GOLF - GOAT | WebGL版（v4.89）</title>
+<title>BATTLE OF GOLF - GOAT | WebGL版（v4.90）</title>
 <!-- v4.50 A-2: cdnjs への preconnect を削除（サイト内のどこからも cdnjs を読んでいないため。archive.org・Google Fonts の preconnect は使用中のため残す） -->
 <!-- v4.52 C-1: fonts.googleapis.com への dns-prefetch を削除（29行目の preconnect が DNS 解決を含むため重複。フォントの読み込み経路は不変） -->
 <link rel="preconnect" href="https://archive.org">
@@ -603,7 +603,7 @@
     <div id="continueHint" style="display:none">「つづきから遊ぶ」は、いま選んでいるモード（✓ 選択中）の続きを再開します。セーブは自動で残ります。</div>
     <!-- v4.70: タイトル画面下部のフッター行と描画チップの文字を 11.5px→12.5px に（J-2 と同じ水準。v4.69 設計書の次回候補）。色・配置・改行位置は不変。パネルはスクロールできるため、行数が増えても表示は欠けない -->
     <div style="margin-top:16px;font-size:13.5px;color:#7e88ab;">
-      Complete Master Edition v4.89【WebGL版・新エンジン】｜ 全5エリア＋天空の神域 ｜ 全11コース3D決戦 ｜ 全11枠ギア80種 ｜ 四神波動MAX ｜ 5モード高速移動搭載
+      Complete Master Edition v4.90【WebGL版・新エンジン】｜ 全5エリア＋天空の神域 ｜ 全11コース3D決戦 ｜ 全11枠ギア80種 ｜ 四神波動MAX ｜ 5モード高速移動搭載
     </div>
     <div id="engineChip" style="margin-top:8px;font-size:13.5px;color:#ffd875;font-weight:700;">描画: 確認中…（ワールドに入ると実際に描いている方式が表示されます）</div>
   </div>
@@ -4615,6 +4615,33 @@ body.narr-folded #narrTab { display: block; }
    display:none にすれば、見えない「▾ 畳む」ボタンに Tab フォーカスが届く問題も同時に解消する。
    #narrTab の規則の後ろに置く（詳細度が同じため、後勝ちで負けないようにする）。 */
 body.shell-overlay-open #topbar, body.shell-overlay-open #narr, body.shell-overlay-open #narrTab { display: none !important; }
+</style>
+
+<style>
+/* v4.90: シェル上部バー・下部ナレーション帯の小文字を拡大する（帯の高さは不変）。
+   既存の @media 指定の一部は後続の基本ルールに上書きされ実効値になっていないため、
+   ここに実効値ベースの指定を集約する。実測（変更前→変更後）は設計書 v4.90 参照。 */
+#topbar .tbtn { font-size: 13px; } /* デスクトップ 12px→13px（バー54px・ボタン高さ44pxのまま） */
+.area-pill { font-size: 12.5px; } /* 11px→12.5px */
+#status { font-size: 13.5px; } /* 12px→13.5px（デスクトップのみ表示、はみ出しは省略記号） */
+.narr-role { font-size: 12px; } /* 10.5px→12px */
+.narr-who { font-size: 13.5px; } /* 12px→13.5px */
+#narrEn { font-size: 12px; } /* 10.5px→12px（デスクトップのみ表示） */
+.drama-tag { font-size: 13.5px; } /* 11px→13.5px（岐路モーダルの見出しタグ） */
+#narrFoldBtn { font-size: 12.5px; } /* 11px→12.5px */
+#narrTab { font-size: 12.5px; } /* 10.5px→12.5px（畳んだときの縦タブ） */
+.narr-body { min-width: 0; } /* v4.90: 横向きで本文が縮まず「畳む」ボタンが画面外へ押し出されるのを防ぐ（省略記号を有効化） */
+@media (max-width: 900px) and (min-height: 521px) {
+  #topbar .tbtn { font-size: 12.5px; line-height: 1.2; } /* スマホ 10.5px／タブレット 12px → 12.5px（バー44px・ボタン高さ44pxのまま） */
+  #narrText { font-size: 13.5px !important; line-height: 1.4 !important; } /* 実効13.12px・行間1.55 → 13.5px・行間1.4（2行で帯68pxに収まる） */
+}
+@media (max-width: 640px) {
+  .logo-mark { font-size: 13px; } /* 11px→13px（上部バーは横スクロール可能のため横は安全） */
+  .area-pill { font-size: 12px; } /* 10px→12px */
+}
+@media (max-height: 520px) {
+  #topbar .tbtn { font-size: 12.5px; line-height: 1.2; padding: 8px; } /* 12px→12.5px。padding は基本ルール12pxに上書きされボタン高さ43pxが38pxのバーから切れていたため8pxに戻す */
+}
 </style>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
