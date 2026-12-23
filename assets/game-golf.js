@@ -58,8 +58,10 @@ window.__goatDiagLoopOk = function(slot){ try{ var D = window.__GOAT_DIAG__; if(
   };
   var TL = new THREE.TextureLoader(window.HQG._lm);
   /* v4.9: アセット版数（boot 層の __GOAT_AV__ と連動）。テクスチャ/GLB の URL に付与し、
-     30日キャッシュ下でも版上げで確実に差し替わるようにする */
-  var AVQ = '?v=' + (window.__GOAT_AV__ || '4.65');
+     30日キャッシュ下でも版上げで確実に差し替わるようにする。
+     v4.89: テクスチャ/GLB 専用の __GOAT_BV__ を参照する（無変更の間は前版と同一 URL で
+     キャッシュが効く。boot 層が無い環境では従来どおり __GOAT_AV__ に落とす） */
+  var AVQ = '?v=' + (window.__GOAT_BV__ || window.__GOAT_AV__ || '4.65');
   var __WARM = /[?&]warmup=1/.test(location.search); /* v4.5: 先読み時はテクスチャを読み込まない */
   function loadTex(name, srgb, rx, ry){
     if(__WARM) return null;

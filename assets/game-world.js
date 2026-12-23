@@ -98,8 +98,10 @@
       }catch(e){}
     };
     var TL = new THREE.TextureLoader(window.HQW._lm);
-    /* v4.9: アセット版数（boot 層の __GOAT_AV__ と連動）。テクスチャ/GLB の URL に付与する */
-    var AVQ = '?v=' + (window.__GOAT_AV__ || '4.65');
+    /* v4.9: アセット版数（boot 層の __GOAT_AV__ と連動）。テクスチャ/GLB の URL に付与する。
+       v4.89: テクスチャ/GLB 専用の __GOAT_BV__ を参照する（無変更の間は前版と同一 URL で
+       キャッシュが効く。boot 層が無い環境では従来どおり __GOAT_AV__ に落とす） */
+    var AVQ = '?v=' + (window.__GOAT_BV__ || window.__GOAT_AV__ || '4.65');
     function loadTex(name, srgb, rx, ry){
     var t = TL.load('assets/textures/' + name + '.png' + AVQ, function(){
       window.HQW._ready[name] = 1;
