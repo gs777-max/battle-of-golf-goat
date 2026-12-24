@@ -102,8 +102,11 @@
        v4.89: テクスチャ/GLB 専用の __GOAT_BV__ を参照する（無変更の間は前版と同一 URL で
        キャッシュが効く。boot 層が無い環境では従来どおり __GOAT_AV__ に落とす） */
     var AVQ = '?v=' + (window.__GOAT_BV__ || window.__GOAT_AV__ || '4.65');
+  /* v4.91: テクスチャ別版数。boot 層の __GOAT_TV__ に載っている名前だけ
+     その版数の URL にし、他は従来どおり BIN_V (AVQ) のままにする。 */
+  function texQ(name){ var tv = window.__GOAT_TV__; return (tv && tv[name]) ? '?v=' + tv[name] : AVQ; }
     function loadTex(name, srgb, rx, ry){
-    var t = TL.load('assets/textures/' + name + '.png' + AVQ, function(){
+    var t = TL.load('assets/textures/' + name + '.png' + texQ(name), function(){
       window.HQW._ready[name] = 1;
       var w = window.HQW._waiters[name] || []; window.HQW._waiters[name] = [];
       for(var i=0;i<w.length;i++){ try{ w[i](); }catch(e){} }
