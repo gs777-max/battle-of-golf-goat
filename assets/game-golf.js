@@ -66,12 +66,30 @@ window.__goatDiagLoopOk = function(slot){ try{ var D = window.__GOAT_DIAG__; if(
      その版数の URL にし、他は従来どおり BIN_V (AVQ) のままにする。 */
   function texQ(name){ var tv = window.__GOAT_TV__; return (tv && tv[name]) ? '?v=' + tv[name] : AVQ; }
   var __WARM = /[?&]warmup=1/.test(location.search); /* v4.5: 先読み時はテクスチャを読み込まない */
+  /* v4.93: head_nrm.png と skin_nrm.png はバイト同一（sha256一致・1024x1024）で、
+     両文書とも同じ絵を2回ダウンロード・デコードし GPU にも2枚常駐させていた。
+     skin_nrm だけを読み、head_nrm は同一 Texture オブジェクトを共有する
+     （wrap/repeat/colorSpace の設定も同一のため見た目は不変）。
+     将来 head 専用の絵に差し替える場合はこの表から外し、ファイルを戻すこと。 */
+  var TEX_ALIAS93 = { head_nrm: 'skin_nrm' };
+  function _texReady93(name){
+    window.HQG._ready[name] = 1;
+    var w = window.HQG._waiters[name] || []; window.HQG._waiters[name] = [];
+    for(var i=0;i<w.length;i++){ try{ w[i](); }catch(e){} }
+    for(var a in TEX_ALIAS93){ if(TEX_ALIAS93[a] === name && a !== name) _texReady93(a); }
+  }
   function loadTex(name, srgb, rx, ry){
     if(__WARM) return null;
+    var _alias93 = TEX_ALIAS93[name];
+    if(_alias93){
+      var _src93 = window.HQG.tex[_alias93];
+      if(_src93){ window.HQG.tex[name] = _src93; if(window.HQG._ready[_alias93]) _texReady93(name); return _src93; }
+      var _t93 = loadTex(_alias93, srgb, rx, ry);
+      window.HQG.tex[name] = _t93;
+      return _t93;
+    }
     var t = TL.load('assets/textures/' + name + '.png' + texQ(name), function(){
-      window.HQG._ready[name] = 1;
-      var w = window.HQG._waiters[name] || []; window.HQG._waiters[name] = [];
-      for(var i=0;i<w.length;i++){ try{ w[i](); }catch(e){} }
+      _texReady93(name); /* v4.93: 共有名（head_nrm）も同時に ready にする */
     }, undefined, function(){
       /* v4.41: テクスチャ読込失敗の再試行を GLB と同型のバックオフ方式に寄せる
          （最大10回・間隔は 2500ms刻みで上限10秒。成功時は挙動不変） */
@@ -83,6 +101,8 @@ window.__goatDiagLoopOk = function(slot){ try{ var D = window.__GOAT_DIAG__; if(
     if(rx) t.repeat.set(rx, ry || rx);
     if(srgb) t.colorSpace = THREE.SRGBColorSpace;
     window.HQG.tex[name] = t;
+    /* v4.93: 再試行で共有元が作り直されたら共有名も同じ実体へ追従させる */
+    for(var _a93 in TEX_ALIAS93){ if(TEX_ALIAS93[_a93] === name) window.HQG.tex[_a93] = t; }
     return t;
   }
   window.HQG.whenTex = function(name, cb){

@@ -105,11 +105,29 @@
   /* v4.91: テクスチャ別版数。boot 層の __GOAT_TV__ に載っている名前だけ
      その版数の URL にし、他は従来どおり BIN_V (AVQ) のままにする。 */
   function texQ(name){ var tv = window.__GOAT_TV__; return (tv && tv[name]) ? '?v=' + tv[name] : AVQ; }
-    function loadTex(name, srgb, rx, ry){
+  /* v4.93: head_nrm.png と skin_nrm.png はバイト同一（sha256一致・1024x1024）で、
+     両文書とも同じ絵を2回ダウンロード・デコードし GPU にも2枚常駐させていた。
+     skin_nrm だけを読み、head_nrm は同一 Texture オブジェクトを共有する
+     （wrap/repeat/colorSpace の設定も同一のため見た目は不変）。
+     将来 head 専用の絵に差し替える場合はこの表から外し、ファイルを戻すこと。 */
+  var TEX_ALIAS93 = { head_nrm: 'skin_nrm' };
+  function _texReady93(name){
+    window.HQW._ready[name] = 1;
+    var w = window.HQW._waiters[name] || []; window.HQW._waiters[name] = [];
+    for(var i=0;i<w.length;i++){ try{ w[i](); }catch(e){} }
+    for(var a in TEX_ALIAS93){ if(TEX_ALIAS93[a] === name && a !== name) _texReady93(a); }
+  }
+  function loadTex(name, srgb, rx, ry){
+    var _alias93 = TEX_ALIAS93[name];
+    if(_alias93){
+      var _src93 = window.HQW.tex[_alias93];
+      if(_src93){ window.HQW.tex[name] = _src93; if(window.HQW._ready[_alias93]) _texReady93(name); return _src93; }
+      var _t93 = loadTex(_alias93, srgb, rx, ry);
+      window.HQW.tex[name] = _t93;
+      return _t93;
+    }
     var t = TL.load('assets/textures/' + name + '.png' + texQ(name), function(){
-      window.HQW._ready[name] = 1;
-      var w = window.HQW._waiters[name] || []; window.HQW._waiters[name] = [];
-      for(var i=0;i<w.length;i++){ try{ w[i](); }catch(e){} }
+      _texReady93(name); /* v4.93: 共有名（head_nrm）も同時に ready にする */
     }, undefined, function(){
       /* v4.41: テクスチャ読込失敗の再試行を GLB と同型のバックオフ方式に寄せる
          （最大10回・間隔は 2500ms刻みで上限10秒。成功時は挙動不変） */
@@ -121,6 +139,8 @@
       if(rx) t.repeat.set(rx, ry || rx);
       if(srgb) t.colorSpace = THREE.SRGBColorSpace;
       window.HQW.tex[name] = t;
+    /* v4.93: 再試行で共有元が作り直されたら共有名も同じ実体へ追従させる */
+    for(var _a93 in TEX_ALIAS93){ if(TEX_ALIAS93[_a93] === name) window.HQW.tex[_a93] = t; }
       return t;
     }
     window.HQW.whenTex = function(name, cb){

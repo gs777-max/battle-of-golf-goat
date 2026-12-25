@@ -12,14 +12,14 @@
    - BIN_V   : テクスチャ/GLB 用。テクスチャ/GLB を変更した版でのみ上げる。
    - SCRIPT_V: game-*.js 用。変更したファイルの値だけ上げる。
    - diag-overlay.js の ?v=（HTML 側）も、変更した版でのみ上げる。 */
-const ASSET_V = '4.92'; /* v4.92: リリース版数（キャッシュ分離） */
+const ASSET_V = '4.93'; /* v4.93: リリース版数（キャッシュ分離） */
 const BIN_V = '4.88'; /* v4.91: GLB と無変更テクスチャは v4.88 と同一 URL のまま（無変更） */
-const SCRIPT_V = { 'assets/game-golf.js': '4.91', 'assets/game-world.js': '4.91' };
+const SCRIPT_V = { 'assets/game-golf.js': '4.93', 'assets/game-world.js': '4.93' }; /* v4.93: 両ファイルとも重複テクスチャ共有化で変更 */
 /* v4.91: テクスチャ別の版数上書き。再圧縮などで中身を変えたテクスチャだけを
    ここに載せ、そのファイルだけ URL を変える（他は BIN_V のままキャッシュ命中）。
    運用ルール: テクスチャを変更した版では、その名前の値をその版数に更新する。
    GLB を変更した場合は従来どおり BIN_V を上げる。 */
-const TEX_V = { 'ball_nrm': '4.91', 'bark_map': '4.91', 'bark_nrm': '4.91', 'cloud': '4.91', 'eye': '4.91', 'grass_detail': '4.91', 'grass_nrm': '4.91', 'grass_rgh': '4.91', 'head_decham': '4.91', 'head_junbo': '4.91', 'head_map': '4.91', 'head_matuya': '4.91', 'head_mcilro': '4.91', 'head_nrm': '4.91', 'head_tiiger': '4.91', 'head_watu': '4.91', 'leaf_map': '4.91', 'leaf_nrm': '4.91', 'pants_map': '4.91', 'pants_nrm': '4.91', 'pants_rgh': '4.91', 'sand_detail': '4.91', 'sand_nrm': '4.91', 'shirt_nrm': '4.91', 'shirt_rgh': '4.91', 'skin_decham': '4.91', 'skin_junbo': '4.91', 'skin_map': '4.91', 'skin_matuya': '4.91', 'skin_mcilro': '4.91', 'skin_nrm': '4.91', 'skin_rgh': '4.91', 'skin_tiiger': '4.91', 'skin_watu': '4.91', 'stone_map': '4.91', 'stone_nrm': '4.91', 'stone_rgh': '4.91', 'water_nrm': '4.91' };
+const TEX_V = { 'ball_nrm': '4.91', 'bark_map': '4.91', 'bark_nrm': '4.91', 'cloud': '4.91', 'eye': '4.91', 'grass_detail': '4.91', 'grass_nrm': '4.91', 'grass_rgh': '4.91', 'head_decham': '4.91', 'head_junbo': '4.91', 'head_map': '4.91', 'head_matuya': '4.91', 'head_mcilro': '4.91', 'head_tiiger': '4.91', 'head_watu': '4.91', 'leaf_map': '4.91', 'leaf_nrm': '4.91', 'pants_map': '4.91', 'pants_nrm': '4.91', 'pants_rgh': '4.91', 'sand_detail': '4.91', 'sand_nrm': '4.91', 'shirt_nrm': '4.91', 'shirt_rgh': '4.91', 'skin_decham': '4.91', 'skin_junbo': '4.91', 'skin_map': '4.91', 'skin_matuya': '4.91', 'skin_mcilro': '4.91', 'skin_nrm': '4.91', 'skin_rgh': '4.91', 'skin_tiiger': '4.91', 'skin_watu': '4.91', 'stone_map': '4.91', 'stone_nrm': '4.91', 'stone_rgh': '4.91', 'water_nrm': '4.91' };
 window.__GOAT_AV__ = ASSET_V;
 window.__GOAT_BV__ = BIN_V;
 window.__GOAT_SV__ = SCRIPT_V;
